@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WasurenAI — Employee Onboarding & HR Portal</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Smooth animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.28s ease-out forwards;
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+    .animate-slide-in-right {
+      animation: slideInRight 0.25s ease-out forwards;
+    }
+    @keyframes scanLine {
+      0% { top: 0%; }
+      50% { top: 96%; }
+      100% { top: 0%; }
+    }
+    .scanner-line {
+      animation: scanLine 1.8s ease-in-out infinite;
+    }
+    .otp-input:focus {
+      outline: none;
+      border-color: #4f46e5;
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18);
+    }
+    .drag-over {
+      border-color: #4f46e5 !important;
+      background-color: #eef2ff !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Cloud Sync Status Pill -->
+  <div id="cloud-sync-pill" class="fixed bottom-5 left-5 z-40 hidden items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 backdrop-blur border border-slate-200 shadow-sm text-[11px] font-medium text-slate-600">
+    <span id="cloud-sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+    <span id="cloud-sync-text">Connecting cloud DB...</span>
+  </div>
+  <button id="sheet-config-btn" onclick="openSheetsConfigModal()" title="Configure Google Sheets & Drive Backend" class="fixed bottom-5 left-44 z-40 hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/95 backdrop-blur border border-slate-200 hover:border-indigo-300 shadow-sm text-[11px] font-semibold text-indigo-700 transition-colors">
+    Sheets &amp; Drive API
+  </button>
+
+  <!-- Google Sheets & Drive Config Modal -->
+  <div id="sheets-config-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-6 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Google Sheets DB &amp; Drive Storage</h3>
+        <button onclick="closeSheetsConfigModal()" class="text-slate-400 hover:text-slate-700 text-sm font-semibold">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 leading-relaxed">
+        Paste your deployed <strong>Google Apps Script Web App URL</strong> from <code>onboarding_backend.gs</code>. Files will upload to your Google Drive folder and records will save to Google Sheets.
+      </p>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Apps Script Web App URL</label>
+        <input id="apps-script-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-indigo-600" />
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="clearAppsScriptUrl()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Use Local Fallback</button>
+        <button onclick="saveAppsScriptUrl()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Save &amp; Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation Bar (Shown after login or when previewing HR) -->
+  <header id="app-navbar" class="hidden sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm shadow-indigo-200">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <span class="font-bold text-slate-900 text-base tracking-tight">Wasuren<span class="text-indigo-600">AI</span></span>
+          <span class="hidden sm:block text-[11px] font-medium text-slate-500">Enterprise Onboarding Portal</span>
+        </div>
+      </div>
+
+      <!-- Subtle Role Switcher -->
+      <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+        <button id="switch-employee-btn" onclick="switchRole('employee')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+          <span>Employee View</span>
+        </button>
+        <button id="switch-hr-btn" onclick="openHRLogin()" class="relative hidden items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+          <span>HR Admin View</span>
+          <span id="hr-new-badge" class="hidden ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white">0</span>
+        </button>
+      </div>
+
+      <!-- User Info & Logout -->
+      <div class="flex items-center gap-3">
+        <div class="hidden md:flex flex-col text-right leading-tight">
+          <span id="nav-user-name" class="text-sm font-semibold text-slate-800">Juan Dela Cruz</span>
+          <span id="nav-user-email" class="text-xs text-slate-500">juan.delacruz@gmail.com</span>
+        </div>
+        <div id="nav-user-avatar" class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 font-bold text-sm flex items-center justify-center border border-indigo-200">
+          JD
+        </div>
+        <button onclick="logout()" title="Sign Out" class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: MAGIC LINK & GOOGLE OTP AUTHENTICATION FLOW                   -->
+  <!-- ===================================================================== -->
+  <main id="view-auth" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100">
+    <!-- Top Subtle Demo Bar -->
+    <div class="mb-6 flex items-center gap-2 text-xs text-slate-500 bg-white/80 backdrop-blur px-4 py-2 rounded-full border border-slate-200/80 shadow-sm">
+      <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+      <span>Google Sheets DB + Drive Mode</span>
+      <button onclick="openSheetsConfigModal()" class="ml-1 text-slate-600 hover:text-indigo-700 font-semibold underline underline-offset-2">API URL</button>
+      <button onclick="openHRLogin()" class="ml-2 text-indigo-600 hover:text-indigo-800 font-semibold underline underline-offset-2">HR Login →</button>
+    </div>
+
+    <!-- Step 1A: Send Magic Login Link Screen -->
+    <section id="auth-step-magic" class="w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200/80 p-7 sm:p-9 animate-fade-in">
+      <div class="flex flex-col items-center text-center mb-7">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-lg shadow-indigo-200 mb-4">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+          </svg>
+        </div>
+        <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Wasuren<span class="text-indigo-600">AI</span> Onboarding</h1>
+        <p class="text-sm text-slate-500 mt-1.5">Enter your email to receive a secure Google sign-in link for your onboarding portal.</p>
+      </div>
+
+      <form id="magic-link-form" onsubmit="handleSendMagicLink(event)" class="space-y-4">
+        <div>
+          <label for="magic-email" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Work or Personal Gmail</label>
+          <div class="relative">
+            <input
+              id="magic-email"
+              type="email"
+              required
+              value="juan.delacruz@gmail.com"
+              placeholder="name@gmail.com"
+              class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all"
+            />
+            <svg class="w-5 h-5 text-slate-400 absolute left-3 top-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            </svg>
+          </div>
+        </div>
+
+        <button type="submit" id="send-magic-btn" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm shadow-indigo-200 transition-all flex items-center justify-center gap-2">
+          <span>Send Login Link</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+          </svg>
+        </button>
+      </form>
+
+      <!-- Simulated Email Sent Box -->
+      <div id="magic-email-sent" class="hidden mt-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 animate-fade-in">
+        <div class="flex items-start gap-3">
+          <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <div class="flex-1 text-left">
+            <h3 class="text-sm font-semibold text-emerald-900">Magic link sent to inbox!</h3>
+            <p class="text-xs text-emerald-700 mt-0.5">Simulated email preview for <span id="sent-to-email" class="font-semibold"></span>:</p>
+            <div class="mt-3 p-3 bg-white rounded-lg border border-emerald-200/80 shadow-sm">
+              <div class="text-[11px] font-medium text-slate-400 mb-1">From: noreply@wasurenai.enterprise • Subject: Your Onboarding Login Link</div>
+              <button onclick="openGoogleSignIn()" class="mt-1.5 w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81z"/>
+                </svg>
+                <span>Open Link &amp; Sign In with Google →</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 1B: Google-Style Sign-In Screen -->
+    <section id="auth-step-google" class="hidden w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200 p-8 sm:p-10 animate-fade-in">
+      <div class="flex flex-col items-center text-center mb-6">
+        <!-- Google G SVG -->
+        <svg class="w-10 h-10 mb-3" viewBox="0 0 48 48">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+        <h2 class="text-2xl font-normal text-slate-900">Sign in</h2>
+        <p class="text-sm text-slate-600 mt-1">to continue to <span class="font-semibold text-indigo-600">WasurenAI Portal</span></p>
+      </div>
+
+      <form onsubmit="handleGoogleSubmit(event)" class="space-y-5">
+        <div>
+          <label for="google-email" class="sr-only">Email or phone</label>
+          <input
+            id="google-email"
+            type="email"
+            required
+            placeholder="Enter your Gmail address"
+            class="w-full px-4 py-3.5 rounded-lg border border-slate-300 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+          />
+          <button type="button" onclick="toast('For demo testing, enter any valid Gmail address.', 'info')" class="mt-2 text-xs font-medium text-blue-600 hover:text-blue-700">Forgot email?</button>
+        </div>
+
+        <p class="text-xs text-slate-500 leading-relaxed">
+          To verify your identity, we will send a 6-digit One-Time Password (OTP) to your Gmail account before redirecting you to your onboarding dashboard.
+        </p>
+
+        <div class="flex items-center justify-between pt-2">
+          <button type="button" onclick="showAuthStep('magic')" class="text-sm font-medium text-blue-600 hover:bg-blue-50 px-3 py-2 rounded-lg transition-colors">
+            ← Back
+          </button>
+          <button type="submit" class="px-6 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-colors">
+            Next
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Step 1C: 6-Digit OTP Verification Step -->
+    <section id="auth-step-otp" class="hidden w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200 p-7 sm:p-9 animate-fade-in">
+      <!-- Demo OTP Banner -->
+      <div class="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700 block">Demo Verification Code</span>
+          <span class="text-xs text-amber-800">Enter this 6-digit OTP to confirm login:</span>
+        </div>
+        <button type="button" onclick="autofillOTP()" title="Click to auto-fill" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-mono font-bold text-lg tracking-widest transition-colors">
+          <span id="demo-otp-display">------</span>
+        </button>
+      </div>
+
+      <div class="text-center mb-6">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3 border border-indigo-100">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <h2 class="text-xl font-bold text-slate-900">2-Step Verification</h2>
+        <p class="text-sm text-slate-500 mt-1">We sent a 6-digit code to <span id="otp-target-email" class="font-semibold text-slate-700"></span></p>
+      </div>
+
+      <form onsubmit="handleVerifyOTP(event)" class="space-y-5">
+        <div class="flex justify-center gap-2 sm:gap-2.5" id="otp-inputs">
+          <input type="text" maxlength="1" inputmode="numeric" class="otp-input w-11 h-12 sm:w-12 sm:h-14 text-center text-xl font-bold text-slate-900 rounded-xl border border-slate-300 bg-slate-50/50 transition-all" />
+          <input type="text" maxlength="1" inputmode="numeric" class="otp-input w-11 h-12 sm:w-12 sm:h-14 text-center text-xl font-bold text-slate-900 rounded-xl border border-slate-300 bg-slate-50/50 transition-all" />
+          <input type="text" maxlength="1" inputmode="numeric" class="otp-input w-11 h-12 sm:w-12 sm:h-14 text-center text-xl font-bold text-slate-900 rounded-xl border border-slate-300 bg-slate-50/50 transition-all" />
+          <input type="text" maxlength="1" inputmode="numeric" class="otp-input w-11 h-12 sm:w-12 sm:h-14 text-center text-xl font-bold text-slate-900 rounded-xl border border-slate-300 bg-slate-50/50 transition-all" />
+          <input type="text" maxlength="1" inputmode="numeric" class="otp-input w-11 h-12 sm:w-12 sm:h-14 text-center text-xl font-bold text-slate-900 rounded-xl border border-slate-300 bg-slate-50/50 transition-all" />
+          <input type="text" maxlength="1" inputmode="numeric" class="otp-input w-11 h-12 sm:w-12 sm:h-14 text-center text-xl font-bold text-slate-900 rounded-xl border border-slate-300 bg-slate-50/50 transition-all" />
+        </div>
+
+        <p id="otp-error" class="hidden text-xs font-medium text-rose-600 text-center"></p>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm shadow-indigo-200 transition-all">
+          Confirm OTP &amp; Enter Portal
+        </button>
+
+        <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+          <button type="button" onclick="showAuthStep('google')" class="hover:text-slate-800 font-medium">← Change Gmail</button>
+          <button type="button" id="resend-otp-btn" onclick="resendOTP()" disabled class="text-indigo-600 disabled:text-slate-400 font-semibold">
+            Resend OTP (<span id="otp-timer">30</span>s)
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Step 1D: Job Offer Upload & Full Name (First, Middle, Last) -->
+    <section id="auth-step-joboffer" class="hidden w-full max-w-lg bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200 p-7 sm:p-9 animate-fade-in">
+      <div class="text-center mb-6">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3 border border-indigo-100">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <h2 class="text-xl font-bold text-slate-900">Submit Job Offer &amp; Full Name</h2>
+        <p class="text-sm text-slate-500 mt-1">Provide your complete name and signed Job Offer document. HR must confirm this before you can access your requirements and tasks.</p>
+      </div>
+
+      <form onsubmit="handleJobOfferSubmit(event)" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="jo-firstname" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">First Name</label>
+            <input id="jo-firstname" type="text" required placeholder="Juan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600" />
+          </div>
+          <div>
+            <label for="jo-middlename" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Middle Name</label>
+            <input id="jo-middlename" type="text" required placeholder="Santos" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600" />
+          </div>
+          <div>
+            <label for="jo-lastname" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Last Name</label>
+            <input id="jo-lastname" type="text" required placeholder="Dela Cruz" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Job Offer Document</label>
+          <div class="border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/70 rounded-xl p-5 text-center transition-all">
+            <input id="jo-file-input" type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" required class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 cursor-pointer" />
+            <p class="text-[11px] text-slate-400 mt-2">PDF, DOC, DOCX, or Image • AI will automatically scrape Position, Engagement &amp; BU</p>
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm shadow-indigo-200 transition-all flex items-center justify-center gap-2">
+          <span>Submit to HR for Confirmation</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+        </button>
+      </form>
+    </section>
+
+    <!-- Step 1E: Waiting for HR Confirmation Gate -->
+    <section id="auth-step-pending" class="hidden w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200 p-8 text-center animate-fade-in">
+      <div class="w-16 h-16 rounded-full bg-amber-50 text-amber-500 flex items-center justify-center mx-auto mb-4 border border-amber-200">
+        <svg class="w-8 h-8 animate-pulse" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </div>
+      <h2 class="text-xl font-bold text-slate-900">Awaiting HR Confirmation</h2>
+      <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+        Thank you, <strong id="pending-emp-name" class="text-slate-900"></strong>! Your Job Offer (<span id="pending-doc-name" class="font-medium text-indigo-600"></span>) has been AI-scraped and sent to HR.
+      </p>
+      <div class="mt-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 text-left space-y-1">
+        <div><span class="font-semibold text-slate-700">Status:</span> <span class="text-amber-600 font-bold">Pending HR Verification</span></div>
+        <div><span class="font-semibold text-slate-700">Portal Access:</span> Locked until HR marks your submission as <strong>Verified</strong>.</div>
+      </div>
+
+      <div class="mt-6 space-y-2.5">
+        <button onclick="checkHRApproval()" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors">
+          Refresh Confirmation Status
+        </button>
+        <button onclick="openHRLogin()" class="w-full py-2.5 px-4 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition-colors">
+          HR Admin Sign In to Verify →
+        </button>
+        <button onclick="logout()" class="w-full py-2 text-xs text-slate-500 hover:text-slate-800 font-medium">
+          Sign out
+        </button>
+      </div>
+    </section>
+
+    <!-- Step 1F: Separate HR Admin Login Screen -->
+    <section id="auth-step-hr-login" class="hidden w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-200/60 border border-slate-200 p-7 sm:p-9 animate-fade-in">
+      <div class="text-center mb-6">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mx-auto mb-3 shadow-md shadow-indigo-200">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+        </div>
+        <h2 class="text-xl font-bold text-slate-900">HR Admin Portal Login</h2>
+        <p class="text-sm text-slate-500 mt-1">Sign in with HR credentials to verify applicant Job Offers.</p>
+      </div>
+
+      <div class="mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between gap-2">
+        <div>
+          <span class="font-semibold text-slate-800 block">Demo HR Credentials</span>
+          <span>hr.admin@wasurenai.com / Admin@123</span>
+        </div>
+        <button type="button" onclick="fillDemoHRCredentials()" class="px-2.5 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-700 font-semibold">
+          Fill
+        </button>
+      </div>
+
+      <form onsubmit="handleHRLogin(event)" class="space-y-4">
+        <div>
+          <label for="hr-login-email" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">HR Email</label>
+          <input id="hr-login-email" type="email" required placeholder="hr.admin@nexushr.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600" />
+        </div>
+        <div>
+          <label for="hr-login-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Password</label>
+          <input id="hr-login-password" type="password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600" />
+        </div>
+        <p id="hr-login-error" class="hidden text-xs font-medium text-rose-600"></p>
+        <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm shadow-indigo-200 transition-colors">
+          Sign In to HR Workspace
+        </button>
+        <button type="button" onclick="showAuthStep('magic')" class="w-full py-2 text-xs text-slate-500 hover:text-slate-800 font-medium">
+          ← Back to Applicant Login
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 3: HR ADMIN ROLE PAGE                                            -->
+  <!-- ===================================================================== -->
+  <main id="view-hr" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 animate-fade-in">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-700 mb-1.5">
+          HR Admin Workspace
+        </span>
+        <h1 class="text-2xl font-bold text-slate-900 tracking-tight">AI-Scraped Onboarding Submissions</h1>
+        <p class="text-sm text-slate-500 mt-0.5">Review employee records automatically extracted from uploaded onboarding documents.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="resetDemoData()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors">
+          Reset Demo Data
+        </button>
+      </div>
+    </div>
+
+    <!-- KPI Summary Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Submissions</span>
+          <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          </div>
+        </div>
+        <div id="kpi-total" class="text-3xl font-bold text-slate-900 mt-2">0</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Pending Review</span>
+          <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+        </div>
+        <div id="kpi-pending" class="text-3xl font-bold text-amber-600 mt-2">0</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Verified Employees</span>
+          <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+        </div>
+        <div id="kpi-verified" class="text-3xl font-bold text-emerald-600 mt-2">0</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Active BUs</span>
+          <div class="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5"/></svg>
+          </div>
+        </div>
+        <div id="kpi-bus" class="text-3xl font-bold text-violet-600 mt-2">0</div>
+      </div>
+    </div>
+
+    <!-- Filter & Table Card -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <!-- Search & Filters -->
+      <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row gap-3">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="hr-search" type="text" oninput="renderHRTable()" placeholder="Search by name, Gmail, or position..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+        </div>
+        <div class="grid grid-cols-3 gap-2 sm:flex sm:gap-2">
+          <select id="hr-filter-bu" onchange="renderHRTable()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-700 bg-white focus:outline-none focus:border-indigo-500">
+            <option value="">All BUs</option>
+            <option value="Engineering">Engineering</option>
+            <option value="Human Resources">Human Resources</option>
+            <option value="Finance">Finance</option>
+            <option value="Operations">Operations</option>
+            <option value="Marketing">Marketing</option>
+          </select>
+          <select id="hr-filter-engagement" onchange="renderHRTable()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-700 bg-white focus:outline-none focus:border-indigo-500">
+            <option value="">All Engagement</option>
+            <option value="Full-Time">Full-Time</option>
+            <option value="Contractual">Contractual</option>
+            <option value="Project-Based">Project-Based</option>
+            <option value="Intern">Intern</option>
+          </select>
+          <select id="hr-filter-status" onchange="renderHRTable()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-700 bg-white focus:outline-none focus:border-indigo-500">
+            <option value="">All Status</option>
+            <option value="New">New</option>
+            <option value="Reviewed">Reviewed</option>
+            <option value="Verified">Verified</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Data Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <th class="px-5 py-3.5">Employee Name</th>
+              <th class="px-5 py-3.5">Gmail</th>
+              <th class="px-5 py-3.5">Position</th>
+              <th class="px-5 py-3.5">Engagement</th>
+              <th class="px-5 py-3.5">BU (Dept)</th>
+              <th class="px-5 py-3.5">Source Doc</th>
+              <th class="px-5 py-3.5">Submitted</th>
+              <th class="px-5 py-3.5">Status</th>
+            </tr>
+          </thead>
+          <tbody id="hr-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+        </table>
+      </div>
+      <div id="hr-empty-state" class="hidden py-12 text-center text-slate-400 text-sm">
+        No employee records match your current search/filters.
+      </div>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : '';
+    const initialToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : '';
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let unsubscribePortal = null;
+    let isApplyingRemoteState = false;
+
+    function setCloudStatus(text, colorClass) {
+      const pill = document.getElementById('cloud-sync-pill');
+      const dot = document.getElementById('cloud-sync-dot');
+      const label = document.getElementById('cloud-sync-text');
+      if (!pill || !dot || !label) return;
+      pill.classList.remove('hidden');
+      pill.classList.add('flex');
+      dot.className = `w-2 h-2 rounded-full ${colorClass}`;
+      label.textContent = text;
+    }
+
+    function getPortalDocRef() {
+      if (!db || !currentUser) return null;
+      return doc(db, 'artifacts', appId, 'public', 'data', 'onboarding_portal_state');
+    }
+
+    async function syncStateToCloud(nextState) {
+      const ref = getPortalDocRef();
+      if (!ref || isApplyingRemoteState) return;
+      try {
+        setCloudStatus('Saving to Cloud DB...', 'bg-amber-400 animate-pulse');
+        await setDoc(ref, {
+          payload: JSON.stringify(nextState),
+          updatedAt: Date.now(),
+          updatedBy: currentUser.uid,
+        }, { merge: true });
+        setCloudStatus('Cloud DB Synced', 'bg-emerald-500');
+      } catch (err) {
+        console.error('Cloud DB write error:', err);
+        setCloudStatus('Cloud Sync Error (Local Fallback)', 'bg-rose-500');
+      }
+    }
+
+    function subscribeToCloudState() {
+      const ref = getPortalDocRef();
+      if (!ref) return;
+      if (unsubscribePortal) unsubscribePortal();
+
+      unsubscribePortal = onSnapshot(
+        ref,
+        (snap) => {
+          if (!snap.exists()) {
+            // Seed initial shared document if empty
+            syncStateToCloud(window.state);
+            setCloudStatus('Cloud DB Connected', 'bg-emerald-500');
+            return;
+          }
+          const data = snap.data();
+          if (!data || !data.payload) return;
+          try {
+            const remoteState = JSON.parse(data.payload);
+            isApplyingRemoteState = true;
+            // Preserve local auth session flags while syncing shared records & approval status
+            const localAuth = window.state.isAuthenticated;
+            const localRole = window.state.activeRole;
+            const localEmail = window.state.user?.email;
+
+            window.state = {
+              ...window.getDefaultState(),
+              ...remoteState,
+              user: { ...window.getDefaultState().user, ...(remoteState.user || {}) },
+              isAuthenticated: localAuth,
+              activeRole: localRole,
+            };
+
+            const matchedSub = (window.state.hrSubmissions || []).find(
+              r => r.email === (localEmail || window.state.user.email)
+            );
+            if (matchedSub && matchedSub.status === 'Verified') {
+              window.state.onboardingStatus = 'approved';
+            }
+
+            window.saveStateToMemoryOnly();
+            window.renderAll();
+            setCloudStatus('Cloud DB Live', 'bg-emerald-500');
+          } catch (parseErr) {
+            console.error('Failed to parse remote state:', parseErr);
+          } finally {
+            isApplyingRemoteState = false;
+          }
+        },
+        (err) => {
+          console.error('Cloud DB snapshot error:', err);
+          setCloudStatus('Cloud DB Offline (Local Mode)', 'bg-slate-400');
+        }
+      );
+    }
+
+    async function initCloudDatabase() {
+      if (!rawConfig) {
+        setCloudStatus('Local Demo DB (No Config)', 'bg-indigo-500');
+        return;
+      }
+      try {
+        const firebaseConfig = JSON.parse(rawConfig);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (initialToken) {
+          await signInWithCustomToken(auth, initialToken);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        if (!currentUser) return;
+
+        window.pushStateToCloud = (nextState) => syncStateToCloud(nextState);
+        subscribeToCloudState();
+      } catch (err) {
+        console.error('Cloud DB init failed:', err);
+        setCloudStatus('Local Demo DB (Fallback)', 'bg-amber-500');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initCloudDatabase();
+    });
+  </script>
+
+  <script>
+    // =========================================================================
+    // STATE & LOCALSTORAGE PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = 'nexushr_portal_state_v1';
+    const APPS_SCRIPT_URL_KEY = 'nexushr_apps_script_url_v1';
+
+    function getAppsScriptUrl() {
+      return (localStorage.getItem(APPS_SCRIPT_URL_KEY) || '').trim();
+    }
+
+    function openSheetsConfigModal() {
+      const inp = document.getElementById('apps-script-url-input');
+      if (inp) inp.value = getAppsScriptUrl();
+      document.getElementById('sheets-config-modal').classList.remove('hidden');
+    }
+
+    function closeSheetsConfigModal() {
+      document.getElementById('sheets-config-modal').classList.add('hidden');
+    }
+
+    function saveAppsScriptUrl() {
+      const val = (document.getElementById('apps-script-url-input').value || '').trim();
+      localStorage.setItem(APPS_SCRIPT_URL_KEY, val);
+      closeSheetsConfigModal();
+      toast(val ? 'Connected to Google Sheets & Drive backend!' : 'Cleared API URL.', 'success');
+      pullFromSheetsBackend();
+    }
+
+    function clearAppsScriptUrl() {
+      localStorage.removeItem(APPS_SCRIPT_URL_KEY);
+      closeSheetsConfigModal();
+      setSheetsPill('Local Demo Mode', 'bg-indigo-500');
+      toast('Switched back to local browser fallback.', 'info');
+    }
+
+    function setSheetsPill(text, dotClass) {
+      const pill = document.getElementById('cloud-sync-pill');
+      const cfgBtn = document.getElementById('sheet-config-btn');
+      const dot = document.getElementById('cloud-sync-dot');
+      const label = document.getElementById('cloud-sync-text');
+      if (pill) {
+        pill.classList.remove('hidden');
+        pill.classList.add('flex');
+      }
+      if (cfgBtn) cfgBtn.classList.remove('hidden');
+      if (dot) dot.className = `w-2 h-2 rounded-full ${dotClass}`;
+      if (label) label.textContent = text;
+    }
+
+    async function callSheetsApi(payload, isGet = false, queryEmail = '') {
+      const url = getAppsScriptUrl();
+      if (!url) return null;
+      if (isGet) {
+        const res = await fetch(`${url}?action=getState&email=${encodeURIComponent(queryEmail || '')}`);
+        return res.json();
+      }
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+      });
+      return res.json();
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function pullFromSheetsBackend() {
+      const url = getAppsScriptUrl();
+      if (!url) {
+        setSheetsPill('Local Demo Mode', 'bg-indigo-500');
+        return;
+      }
+      try {
+        setSheetsPill('Syncing Sheets...', 'bg-amber-400 animate-pulse');
+        const data = await callSheetsApi(null, true, state.user.email);
+        if (data && data.ok && data.state) {
+          if (Array.isArray(data.state.hrSubmissions)) {
+            state.hrSubmissions = data.state.hrSubmissions;
+          }
+          const matched = state.hrSubmissions.find(r => r.email.toLowerCase() === (state.user.email || '').toLowerCase());
+          if (matched && matched.status === 'Verified') {
+            state.onboardingStatus = 'approved';
+          }
+          saveStateToMemoryOnly();
+          renderAll();
+          setSheetsPill('Google Sheets Live', 'bg-emerald-500');
+        }
+      } catch (err) {
+        console.error('Sheets pull error:', err);
+        setSheetsPill('Sheets Sync Error', 'bg-rose-500');
+      }
+    }
+
+    const DEFAULT_RECIPIENTS = [
+      { label: 'IT Support', email: 'it.support@company.com' },
+      { label: 'Payroll Team', email: 'payroll@company.com' },
+      { label: 'HR Onboarding', email: 'hr.onboarding@company.com' },
+      { label: 'Direct Manager', email: 'manager@company.com' },
+    ];
+
+    function getDefaultState() {
+      return {
+        isAuthenticated: false,
+        onboardingStatus: 'none', // 'none' | 'joboffer' | 'pending_hr' | 'approved'
+        activeRole: 'employee', // 'employee' | 'hr'
+        activeEmpTab: 'requirements', // 'requirements' | 'tasks'
+        user: {
+          email: 'juan.delacruz@gmail.com',
+          firstName: '',
+          middleName: '',
+          lastName: '',
+          name: 'Juan Dela Cruz',
+          position: '',
+          engagement: '',
+          bu: '',
+          jobOfferDoc: '',
+        },
+        requirements: [
+          { id: 'req-1', title: 'Government Issued IDs (TIN, SSS, PhilHealth, Pag-IBIG)', due: 'Dec 22, 2026', status: 'Pending', fileName: '' },
+          { id: 'req-2', title: 'NBI Clearance (Valid within 6 months)', due: 'Dec 24, 2026', status: 'Pending', fileName: '' },
+          { id: 'req-3', title: 'Pre-Employment Medical Certificate', due: 'Dec 26, 2026', status: 'Pending', fileName: '' },
+          { id: 'req-4', title: 'Signed Employment Contract & NDA', due: 'Dec 21, 2026', status: 'Pending', fileName: '' },
+          { id: 'req-5', title: 'Bank Account Details Form (Payroll)', due: 'Dec 23, 2026', status: 'Pending', fileName: '' },
+        ],
+        tasks: [
+          {
+            id: 'task-1',
+            title: 'IT Equipment & Account Request Form',
+            description: 'Complete and attach the signed hardware request form for your laptop and corporate email setup.',
+            due: 'Dec 21, 2026',
+            priority: 'High',
+            recipient: 'it.support@company.com',
+            recipientLabel: 'IT Support',
+            status: 'Pending',
+            fileName: '',
+            note: '',
+            sentAt: '',
+          },
+          {
+            id: 'task-2',
+            title: 'Direct Deposit & Tax Exemption Form',
+            description: 'Submit your BIR Form 1902/2316 along with your verified bank account confirmation slip.',
+            due: 'Dec 23, 2026',
+            priority: 'High',
+            recipient: 'payroll@company.com',
+            recipientLabel: 'Payroll Team',
+            status: 'Pending',
+            fileName: '',
+            note: '',
+            sentAt: '',
+          },
+          {
+            id: 'task-3',
+            title: 'Company Policy Acknowledgement',
+            description: 'Review the Employee Handbook and upload the signed acknowledgement page.',
+            due: 'Dec 25, 2026',
+            priority: 'Medium',
+            recipient: 'hr.onboarding@company.com',
+            recipientLabel: 'HR Onboarding',
+            status: 'Pending',
+            fileName: '',
+            note: '',
+            sentAt: '',
+          },
+          {
+            id: 'task-4',
+            title: '30-60-90 Day Onboarding Plan Draft',
+            description: 'Share your initial onboarding goals and alignment checklist with your direct manager.',
+            due: 'Dec 29, 2026',
+            priority: 'Medium',
+            recipient: 'manager@company.com',
+            recipientLabel: 'Direct Manager',
+            status: 'Pending',
+            fileName: '',
+            note: '',
+            sentAt: '',
+          },
+        ],
+        hrSubmissions: [
+          {
+            id: 'hr-101',
+            name: 'Maria Santos',
+            email: 'maria.santos@gmail.com',
+            position: 'Senior UX Designer',
+            engagement: 'Full-Time',
+            bu: 'Engineering',
+            sourceDoc: 'Maria_Santos_Resume_2026.pdf',
+            dateSubmitted: 'Dec 17, 2026',
+            status: 'Verified',
+          },
+          {
+            id: 'hr-102',
+            name: 'Rafael Mendoza',
+            email: 'r.mendoza@gmail.com',
+            position: 'Financial Analyst',
+            engagement: 'Contractual',
+            bu: 'Finance',
+            sourceDoc: 'R_Mendoza_InfoSheet.docx',
+            dateSubmitted: 'Dec 18, 2026',
+            status: 'Reviewed',
+          },
+          {
+            id: 'hr-103',
+            name: 'Clarissa Lim',
+            email: 'clarissa.lim@gmail.com',
+            position: 'Brand Marketing Specialist',
+            engagement: 'Project-Based',
+            bu: 'Marketing',
+            sourceDoc: 'Clarissa_Lim_Profile.pdf',
+            dateSubmitted: 'Dec 18, 2026',
+            status: 'New',
+          },
+        ],
+      };
+    }
+
+    let state = loadState();
+    let generatedOTP = '';
+    let otpCountdownInterval = null;
+    let currentScannedFileName = '';
+    function saveStateToMemoryOnly() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Could not save state to localStorage:', e);
+      }
+    }
+
+    function saveState() {
+      saveStateToMemoryOnly();
+      if (typeof window.pushStateToCloud === 'function') {
+        window.pushStateToCloud(state);
+      }
+    }
+
+    window.getDefaultState = getDefaultState;
+    window.saveStateToMemoryOnly = saveStateToMemoryOnly;
+    window.renderAll = renderAll;
+
+    function resetDemoData() {
+      state = getDefaultState();
+      state.isAuthenticated = true;
+      state.activeRole = 'hr';
+      saveState();
+      renderAll();
+      toast('Demo data has been reset to defaults.', 'info');
+    }
+
+    // =========================================================================
+    // TOAST NOTIFICATION SYSTEM
+    // =========================================================================
+    function toast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        success: 'bg-slate-900 text-white border-emerald-500/40',
+        info: 'bg-indigo-900 text-white border-indigo-400/40',
+        error: 'bg-rose-600 text-white border-rose-400/40',
+      };
+      const icons = {
+        success: '<svg class="w-4 h-4 text-emerald-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>',
+        info: '<svg class="w-4 h-4 text-indigo-300 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+        error: '<svg class="w-4 h-4 text-white flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+      };
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium animate-fade-in ${styles[type] || styles.success}`;
+      el.innerHTML = `${icons[type] || icons.success}<span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // AUTHENTICATION FLOW (MAGIC LINK -> GOOGLE -> OTP)
+    // =========================================================================
+    function showAuthStep(step) {
+      document.getElementById('auth-step-magic').classList.toggle('hidden', step !== 'magic');
+      document.getElementById('auth-step-google').classList.toggle('hidden', step !== 'google');
+      document.getElementById('auth-step-otp').classList.toggle('hidden', step !== 'otp');
+      document.getElementById('auth-step-joboffer').classList.toggle('hidden', step !== 'joboffer');
+      document.getElementById('auth-step-pending').classList.toggle('hidden', step !== 'pending');
+      document.getElementById('auth-step-hr-login').classList.toggle('hidden', step !== 'hr-login');
+    }
+
+    function handleSendMagicLink(e) {
+      e.preventDefault();
+      const email = document.getElementById('magic-email').value.trim();
+      state.user.email = email;
+      document.getElementById('sent-to-email').textContent = email;
+      document.getElementById('magic-email-sent').classList.remove('hidden');
+      document.getElementById('send-magic-btn').textContent = 'Resend Login Link';
+      toast(`Login link sent to ${email}!`, 'success');
+    }
+
+    function openGoogleSignIn() {
+      document.getElementById('google-email').value = state.user.email || 'juan.delacruz@gmail.com';
+      showAuthStep('google');
+    }
+
+    function handleGoogleSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('google-email').value.trim();
+      state.user.email = email;
+      saveState();
+      triggerOTP();
+      showAuthStep('otp');
+    }
+
+    function triggerOTP() {
+      generatedOTP = String(Math.floor(100000 + Math.random() * 900000));
+      document.getElementById('demo-otp-display').textContent = generatedOTP;
+      document.getElementById('otp-target-email').textContent = state.user.email;
+      document.getElementById('otp-error').classList.add('hidden');
+      clearOTPInputs();
+      startOTPTimer();
+      toast(`Demo OTP generated: ${generatedOTP}`, 'info');
+
+      if (getAppsScriptUrl()) {
+        callSheetsApi({ action: 'requestOtp', email: state.user.email })
+          .then(res => {
+            if (res && res.ok && res.demoOtp) {
+              generatedOTP = String(res.demoOtp);
+              document.getElementById('demo-otp-display').textContent = generatedOTP;
+            }
+          })
+          .catch(() => {});
+      }
+    }
+
+    function startOTPTimer() {
+      let timeLeft = 30;
+      const btn = document.getElementById('resend-otp-btn');
+      if (!btn) return;
+      btn.disabled = true;
+      btn.innerHTML = 'Resend OTP (<span id="otp-timer">30</span>s)';
+      const timerSpan = document.getElementById('otp-timer');
+      if (timerSpan) {
+        timerSpan.textContent = timeLeft;
+      }
+      clearInterval(otpCountdownInterval);
+      otpCountdownInterval = setInterval(() => {
+        timeLeft--;
+        const currentSpan = document.getElementById('otp-timer');
+        if (currentSpan) {
+          currentSpan.textContent = timeLeft;
+        }
+        if (timeLeft <= 0) {
+          clearInterval(otpCountdownInterval);
+          btn.disabled = false;
+          btn.textContent = 'Resend OTP';
+        }
+      }, 1000);
+    }
+
+    function resendOTP() {
+      triggerOTP();
+    }
+
+    function clearOTPInputs() {
+      const inputs = document.querySelectorAll('#otp-inputs input');
+      inputs.forEach(inp => (inp.value = ''));
+      if (inputs[0]) inputs[0].focus();
+    }
+
+    function autofillOTP() {
+      const inputs = document.querySelectorAll('#otp-inputs input');
+      generatedOTP.split('').forEach((digit, idx) => {
+        if (inputs[idx]) inputs[idx].value = digit;
+      });
+    }
+
+    function setupOTPInputBehavior() {
+      const inputs = document.querySelectorAll('#otp-inputs input');
+      inputs.forEach((input, index) => {
+        input.addEventListener('input', (e) => {
+          const val = e.target.value.replace(/\D/g, '');
+          e.target.value = val;
+          if (val && index < inputs.length - 1) {
+            inputs[index + 1].focus();
+          }
+        });
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Backspace' && !input.value && index > 0) {
+            inputs[index - 1].focus();
+          }
+        });
+        input.addEventListener('paste', (e) => {
+          e.preventDefault();
+          const pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
+          pasted.split('').forEach((d, i) => {
+            if (inputs[i]) inputs[i].value = d;
+          });
+        });
+      });
+    }
+
+    async function handleJobOfferSubmit(e) {
+      e.preventDefault();
+      const firstName = document.getElementById('jo-firstname').value.trim();
+      const middleName = document.getElementById('jo-middlename').value.trim();
+      const lastName = document.getElementById('jo-lastname').value.trim();
+      const fileInput = document.getElementById('jo-file-input');
+      const file = fileInput.files[0];
+      const fileName = file ? file.name : 'Signed_Job_Offer.pdf';
+
+      const fullName = `${firstName} ${middleName} ${lastName}`.replace(/\s+/g, ' ').trim();
+
+      state.user.firstName = firstName;
+      state.user.middleName = middleName;
+      state.user.lastName = lastName;
+      state.user.name = fullName;
+      state.user.jobOfferDoc = fileName;
+      state.user.position = state.user.position || 'Senior Software Engineer';
+      state.user.engagement = state.user.engagement || 'Full-Time';
+      state.user.bu = state.user.bu || 'Engineering';
+      state.onboardingStatus = 'pending_hr';
+
+      const existingIdx = state.hrSubmissions.findIndex(r => r.email === state.user.email);
+      const record = {
+        id: existingIdx >= 0 ? state.hrSubmissions[existingIdx].id : `hr-${Date.now()}`,
+        name: fullName,
+        email: state.user.email,
+        position: state.user.position,
+        engagement: state.user.engagement,
+        bu: state.user.bu,
+        sourceDoc: fileName,
+        driveUrl: '',
+        dateSubmitted: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        status: 'New',
+      };
+
+      if (existingIdx >= 0) {
+        state.hrSubmissions[existingIdx] = record;
+      } else {
+        state.hrSubmissions.unshift(record);
+      }
+
+      saveState();
+
+      if (getAppsScriptUrl()) {
+        try {
+          toast('Uploading Job Offer to Google Drive & Sheets...', 'info');
+          const fileBase64 = file ? await fileToBase64(file) : '';
+          const res = await callSheetsApi({
+            action: 'submitJobOffer',
+            name: fullName,
+            email: state.user.email,
+            position: state.user.position,
+            engagement: state.user.engagement,
+            bu: state.user.bu,
+            fileName,
+            mimeType: file ? file.type : 'application/pdf',
+            fileBase64,
+          });
+          if (res && res.ok && res.drive && res.drive.url) {
+            record.driveUrl = res.drive.url;
+            record.driveFileId = res.drive.fileId;
+            state.user.driveUrl = res.drive.url;
+            saveStateToMemoryOnly();
+          }
+        } catch (err) {
+          console.error('Drive upload failed:', err);
+          toast('Saved locally; check Google Apps Script URL for Drive upload.', 'error');
+        }
+      }
+
+      document.getElementById('pending-emp-name').textContent = fullName;
+      document.getElementById('pending-doc-name').textContent = fileName;
+      showAuthStep('pending');
+      toast('Job Offer submitted to HR for confirmation!', 'success');
+    }
+
+    async function checkHRApproval() {
+      if (getAppsScriptUrl()) {
+        await pullFromSheetsBackend();
+      } else {
+        state = loadState();
+      }
+      const rec = state.hrSubmissions.find(r => r.email === state.user.email);
+      if (rec && rec.status === 'Verified') {
+        state.isAuthenticated = true;
+        state.onboardingStatus = 'approved';
+        state.activeRole = 'employee';
+        saveState();
+        renderAll();
+        toast('HR confirmed your Job Offer! Portal unlocked.', 'success');
+      } else {
+        toast('Still pending HR verification. Please check back shortly.', 'info');
+      }
+    }
+
+    function openHRLogin() {
+      state.isAuthenticated = false;
+      saveState();
+      renderAll();
+      document.getElementById('hr-login-error').classList.add('hidden');
+      showAuthStep('hr-login');
+    }
+
+    function fillDemoHRCredentials() {
+      document.getElementById('hr-login-email').value = 'hr.admin@nexushr.com';
+      document.getElementById('hr-login-password').value = 'Admin@123';
+      document.getElementById('hr-login-error').classList.add('hidden');
+    }
+
+    function handleHRLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('hr-login-email').value.trim().toLowerCase();
+      const password = document.getElementById('hr-login-password').value;
+      const err = document.getElementById('hr-login-error');
+
+      if (email === 'hr.admin@nexushr.com' && password === 'Admin@123') {
+        err.classList.add('hidden');
+        state.isAuthenticated = true;
+        state.activeRole = 'hr';
+        saveState();
+        renderAll();
+        toast('Signed in as HR Admin.', 'success');
+      } else {
+        err.textContent = 'Invalid HR credentials. Use hr.admin@nexushr.com / Admin@123.';
+        err.classList.remove('hidden');
+      }
+    }
+
+    function skipToHR() {
+      openHRLogin();
+    }
+
+    function logout() {
+      state.isAuthenticated = false;
+      saveState();
+      renderAll();
+      showAuthStep('magic');
+      toast('Signed out successfully.', 'info');
+    }
+
+    function renderAll() {
+      const navbar = document.getElementById('app-navbar');
+      const viewAuth = document.getElementById('view-auth');
+      const viewHR = document.getElementById('view-hr');
+
+      if (!state.isAuthenticated) {
+        navbar.classList.add('hidden');
+        viewAuth.classList.remove('hidden');
+        viewHR.classList.add('hidden');
+        return;
+      }
+
+      navbar.classList.remove('hidden');
+      viewAuth.classList.add('hidden');
+      viewHR.classList.remove('hidden');
+
+      const isHR = state.activeRole === 'hr';
+      document.getElementById('switch-employee-btn').classList.toggle('hidden', isHR);
+      const hrBtn = document.getElementById('switch-hr-btn');
+      hrBtn.classList.toggle('hidden', !isHR);
+      hrBtn.classList.toggle('flex', isHR);
+
+      if (isHR) {
+        document.getElementById('nav-user-name').textContent = 'HR Admin';
+        document.getElementById('nav-user-email').textContent = 'hr.admin@wasurenai.com';
+        document.getElementById('nav-user-avatar').textContent = 'HR';
+      } else {
+      if (email === 'hr.admin@wasurenai.com' && password === 'Admin@123') {
+        err.classList.add('hidden');
+        state.isAuthenticated = true;
+        state.activeRole = 'hr';
+        saveState();
+        renderAll();
+        toast('Signed in as HR Admin.', 'success');
+      } else {
+        err.textContent = 'Invalid HR credentials. Use hr.admin@wasurenai.com / Admin@123.';
+        err.classList.remove('hidden');
+      }
+
+      const newCount = state.hrSubmissions.filter(s => s.status === 'New').length;
+      const badge = document.getElementById('hr-new-badge');
+      badge.textContent = newCount;
+      badge.classList.toggle('hidden', newCount === 0);
+
+      renderHRDashboard();
+    }
+
+    function setupDragAndDrop() {
+      const dropzone = document.getElementById('ai-dropzone');
+      if (!dropzone) return;
+      ['dragenter', 'dragover'].forEach(evt => {
+        dropzone.addEventListener(evt, e => {
+          e.preventDefault();
+          dropzone.classList.add('drag-over');
+        });
+      });
+      ['dragleave', 'drop'].forEach(evt => {
+        dropzone.addEventListener(evt, e => {
+          e.preventDefault();
+          dropzone.classList.remove('drag-over');
+        });
+      });
+    }
+
+    function switchRole(role) {
+      if (role === 'employee' && state.onboardingStatus !== 'approved') {
+        state.isAuthenticated = false;
+        saveState();
+        renderAll();
+        if (state.onboardingStatus === 'pending_hr') {
+          const rec = state.hrSubmissions.find(r => r.email === state.user.email);
+          document.getElementById('pending-emp-name').textContent = rec ? rec.name : state.user.name;
+          document.getElementById('pending-doc-name').textContent = rec ? rec.sourceDoc : state.user.jobOfferDoc;
+          showAuthStep('pending');
+        } else {
+          showAuthStep('joboffer');
+        }
+        toast('Employee portal unlocks after HR confirms the Job Offer.', 'info');
+        return;
+      }
+      state.activeRole = role;
+      saveState();
+      renderAll();
+    }
+
+    function renderEmployeeTabs() {
+      const reqBtn = document.getElementById('tab-btn-requirements');
+      const taskBtn = document.getElementById('tab-btn-tasks');
+      const reqPanel = document.getElementById('emp-tab-requirements');
+      const taskPanel = document.getElementById('emp-tab-tasks');
+
+      if (state.activeEmpTab === 'requirements') {
+        reqBtn.className = 'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 transition-colors';
+        taskBtn.className = 'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-colors';
+        reqPanel.classList.remove('hidden');
+        taskPanel.classList.add('hidden');
+      } else {
+        taskBtn.className = 'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 transition-colors';
+        reqBtn.className = 'flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-colors';
+        reqPanel.classList.add('hidden');
+        taskPanel.classList.remove('hidden');
+      }
+    }
+
+    function renderRequirements() {
+      const list = document.getElementById('requirements-list');
+      const done = state.requirements.filter(r => r.status !== 'Pending').length;
+      const total = state.requirements.length;
+      const pct = Math.round((done / total) * 100);
+
+      document.getElementById('req-tab-count').textContent = `${done}/${total}`;
+      document.getElementById('req-progress-text').textContent = `${pct}% Complete`;
+      document.getElementById('req-progress-bar').style.width = `${pct}%`;
+
+      list.innerHTML = state.requirements.map(req => {
+        const badgeStyle =
+          req.status === 'Verified'
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : req.status === 'Submitted'
+            ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+            : 'bg-amber-50 text-amber-700 border-amber-200';
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-slate-300 transition-colors">
+            <div class="flex items-start gap-3.5">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${req.status === 'Pending' ? 'bg-slate-100 text-slate-400' : 'bg-emerald-100 text-emerald-600'}">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  ${req.status === 'Pending'
+                    ? '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>'
+                    : '<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>'}
+                </svg>
+              </div>
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900">${req.title}</h3>
+                <div class="flex flex-wrap items-center gap-2.5 mt-1 text-xs text-slate-500">
+                  <span>Due: ${req.due}</span>
+                  ${req.fileName ? `<span class="text-indigo-600 font-medium">• ${req.fileName}</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-3 self-end sm:self-center">
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${badgeStyle}">${req.status}</span>
+              <label class="cursor-pointer px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${req.status === 'Pending' ? 'bg-indigo-600 hover:bg-indigo-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">
+                <span>${req.status === 'Pending' ? 'Upload File' : 'Replace'}</span>
+                <input type="file" class="hidden" onchange="handleReqUpload(event, '${req.id}')" />
+              </label>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function handleReqUpload(e, reqId) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const req = state.requirements.find(r => r.id === reqId);
+      if (req) {
+        req.status = 'Submitted';
+        req.fileName = file.name;
+        saveState();
+        renderRequirements();
+        toast(`Uploaded "${file.name}" for ${req.title}.`, 'success');
+      }
+    }
+
+    function renderTasks() {
+      const container = document.getElementById('tasks-list');
+      const done = state.tasks.filter(t => t.status === 'Sent').length;
+      document.getElementById('task-tab-count').textContent = `${done}/${state.tasks.length}`;
+
+      container.innerHTML = state.tasks.map(task => {
+        const isSent = task.status === 'Sent';
+        const priorityColor = task.priority === 'High' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-slate-100 text-slate-600 border-slate-200';
+        const recipientOptions = DEFAULT_RECIPIENTS.map(
+          r => `<option value="${r.email}" ${r.email === task.recipient ? 'selected' : ''}>${r.label} (${r.email})</option>`
+        ).join('');
+
+        return `
+          <div class="bg-white rounded-2xl border ${isSent ? 'border-emerald-200' : 'border-slate-200/80'} shadow-sm p-5 flex flex-col justify-between gap-4">
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h3 class="text-base font-bold text-slate-900">${task.title}</h3>
+                  <span class="text-xs text-slate-400">Due: ${task.due}</span>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${isSent ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : priorityColor}">
+                  ${isSent ? 'Sent ✓' : task.priority}
+                </span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${task.description}</p>
+
+              <!-- Recipient Selector -->
+              <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Specific Recipient</label>
+                <select id="task-recipient-${task.id}" ${isSent ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-slate-50 text-slate-800 focus:outline-none focus:border-indigo-500 disabled:opacity-70">
+                  ${recipientOptions}
+                </select>
+              </div>
+
+              <!-- File Picker -->
+              <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Attach File</label>
+                <input id="task-file-${task.id}" type="file" ${isSent ? 'disabled' : ''} onchange="handleTaskFileChange(event, '${task.id}')" class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-slate-200 rounded-xl p-1.5 bg-white" />
+                ${task.fileName ? `<p class="mt-1 text-xs font-medium text-indigo-600">Selected: ${task.fileName}</p>` : ''}
+              </div>
+
+              <!-- Optional Note -->
+              <div>
+                <input id="task-note-${task.id}" type="text" value="${task.note || ''}" ${isSent ? 'disabled' : ''} placeholder="Add an optional note for the recipient..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-indigo-500 disabled:bg-slate-50" />
+              </div>
+            </div>
+
+            ${
+              isSent
+                ? `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between gap-2">
+                     <div>
+                       <span class="font-semibold block">Sent to ${task.recipient}</span>
+                       <span class="text-emerald-600">${task.sentAt}</span>
+    async function sendTaskToRecipient(taskId) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      const recipientSelect = document.getElementById(`task-recipient-${taskId}`);
+      const noteInput = document.getElementById(`task-note-${taskId}`);
+      const fileInput = document.getElementById(`task-file-${taskId}`);
+      const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+
+      task.recipient = recipientSelect.value;
+      task.note = noteInput.value.trim();
+      if (!task.fileName) {
+        task.fileName = file ? file.name : `${task.title.replace(/\s+/g, '_')}.pdf`;
+      }
+      task.status = 'Sent';
+      task.sentAt = new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      saveState();
+
+      if (getAppsScriptUrl()) {
+        try {
+          const fileBase64 = file ? await fileToBase64(file) : '';
+          await callSheetsApi({
+            action: 'submitTaskFile',
+            taskId: task.id,
+            email: state.user.email,
+            title: task.title,
+            recipient: task.recipient,
+            fileName: task.fileName,
+            mimeType: file ? file.type : 'application/octet-stream',
+            fileBase64,
+            note: task.note,
+          });
+        } catch (err) {
+          console.error('Task Drive upload error:', err);
+        }
+      }
+
+      renderTasks();
+      toast(`Task sent to ${task.recipient}!`, 'success');
+    }
+
+    function reopenTask(taskId) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.status = 'Pending';
+      saveState();
+      renderTasks();
+    }
+
+    // =========================================================================
+    // RENDERING: HR ADMIN DASHBOARD
+    // =========================================================================
+    function renderHRDashboard() {
+      const subs = state.hrSubmissions;
+      const pending = subs.filter(s => s.status !== 'Verified').length;
+      const verified = subs.filter(s => s.status === 'Verified').length;
+      const uniqueBUs = new Set(subs.map(s => s.bu)).size;
+
+      document.getElementById('kpi-total').textContent = subs.length;
+      document.getElementById('kpi-pending').textContent = pending;
+      document.getElementById('kpi-verified').textContent = verified;
+      document.getElementById('kpi-bus').textContent = uniqueBUs;
+
+      renderHRTable();
+    }
+
+    function renderHRTable() {
+      const query = (document.getElementById('hr-search').value || '').toLowerCase();
+      const buFilter = document.getElementById('hr-filter-bu').value;
+      const engFilter = document.getElementById('hr-filter-engagement').value;
+      const statusFilter = document.getElementById('hr-filter-status').value;
+
+      const filtered = state.hrSubmissions.filter(row => {
+        const matchesQuery =
+          row.name.toLowerCase().includes(query) ||
+          row.email.toLowerCase().includes(query) ||
+          row.position.toLowerCase().includes(query);
+        const matchesBU = !buFilter || row.bu === buFilter;
+        const matchesEng = !engFilter || row.engagement === engFilter;
+        const matchesStatus = !statusFilter || row.status === statusFilter;
+        return matchesQuery && matchesBU && matchesEng && matchesStatus;
+      });
+
+      const tbody = document.getElementById('hr-table-body');
+      const empty = document.getElementById('hr-empty-state');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map(row => {
+        const pill =
+          row.status === 'Verified'
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : row.status === 'Reviewed'
+            ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+            : 'bg-rose-50 text-rose-700 border-rose-200';
+
+        return `
+          <tr onclick="openHRDrawer('${row.id}')" class="hover:bg-slate-50 cursor-pointer transition-colors">
+            <td class="px-5 py-4 font-semibold text-slate-900 whitespace-nowrap">${row.name}</td>
+            <td class="px-5 py-4 text-slate-600 whitespace-nowrap">${row.email}</td>
+            <td class="px-5 py-4 text-slate-800 whitespace-nowrap">${row.position}</td>
+            <td class="px-5 py-4 whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-medium">${row.engagement}</span></td>
+            <td class="px-5 py-4 font-medium text-indigo-700 whitespace-nowrap">${row.bu}</td>
+            <td class="px-5 py-4 text-xs text-slate-500 whitespace-nowrap">${row.sourceDoc}</td>
+            <td class="px-5 py-4 text-xs text-slate-500 whitespace-nowrap">${row.dateSubmitted}</td>
+            <td class="px-5 py-4 whitespace-nowrap"><span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${pill}">${row.status}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openHRDrawer(id) {
+      const row = state.hrSubmissions.find(r => r.id === id);
+      if (!row) return;
+      const content = document.getElementById('hr-drawer-content');
+      content.innerHTML = `
+        <div class="flex items-center gap-3 pb-4 border-b border-slate-100">
+          <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 font-bold text-lg flex items-center justify-center">
+            ${row.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}
+          </div>
+          <div>
+            <h4 class="text-lg font-bold text-slate-900">${row.name}</h4>
+            <p class="text-xs text-slate-500">${row.email}</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="block text-[11px] font-semibold uppercase text-slate-400">Position</span>
+            <span class="font-semibold text-slate-800">${row.position}</span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="block text-[11px] font-semibold uppercase text-slate-400">Engagement</span>
+            <span class="font-semibold text-slate-800">${row.engagement}</span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="block text-[11px] font-semibold uppercase text-slate-400">BU (Dept)</span>
+            <span class="font-semibold text-indigo-700">${row.bu}</span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="block text-[11px] font-semibold uppercase text-slate-400">Submitted</span>
+            <span class="font-semibold text-slate-800">${row.dateSubmitted}</span>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-indigo-50/70 border border-indigo-100">
+          <span class="block text-[11px] font-semibold uppercase text-indigo-500 mb-1">Source Document (AI-Scraped)</span>
+          <div class="flex items-center gap-2 text-sm font-medium text-indigo-900">
+            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span class="truncate">${row.sourceDoc}</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Update Review Status</label>
+          <div class="grid grid-cols-3 gap-2">
+            ${['New', 'Reviewed', 'Verified'].map(st => `
+              <button onclick="updateHRStatus('${row.id}', '${st}')" class="py-2 rounded-xl text-xs font-semibold border transition-all ${row.status === st ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+                ${st}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      document.getElementById('drawer-hr-detail').classList.remove('hidden');
+    }
+
+    function updateHRStatus(id, newStatus) {
+      const row = state.hrSubmissions.find(r => r.id === id);
+      if (!row) return;
+      row.status = newStatus;
+      if (newStatus === 'Verified' && row.email === state.user.email) {
+        state.onboardingStatus = 'approved';
+      }
+      saveState();
+      if (getAppsScriptUrl()) {
+        callSheetsApi({ action: 'updateSubmissionStatus', id, status: newStatus }).catch(() => {});
+      }
+      renderHRDashboard();
+      renderAll();
+      openHRDrawer(id);
+      toast(`${row.name}'s status updated to ${newStatus}.`, 'success');
+    }
+
+    function closeHRDrawer() {
+      document.getElementById('drawer-hr-detail').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      setupOTPInputBehavior();
+      setupDragAndDrop();
+      window.state = state;
+      renderAll();
+      pullFromSheetsBackend();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,261 @@
+<script>
+    let state = loadNexusState();
+    let currentOtp = '';
+    let activeTab = 'requirements';
+
+    function openApiModal() {
+        document.getElementById('api-url-input').value = getNexusApiUrl();
+        document.getElementById('api-modal').classList.remove('hidden');
+    }
+    function closeApiModal() {
+        document.getElementById('api-modal').classList.add('hidden');
+    }
+    async function saveApiUrl() {
+        setNexusApiUrl(document.getElementById('api-url-input').value);
+        closeApiModal();
+        await syncAndCheckApproval();
+    }
+
+    function handleSendOtp(e) {
+        e.preventDefault();
+        state.user.email = document.getElementById('auth-email').value.trim().toLowerCase();
+        currentOtp = String(Math.floor(100000 + Math.random() * 900000));
+        document.getElementById('demo-otp-btn').textContent = currentOtp;
+        document.getElementById('otp-box').classList.remove('hidden');
+        saveNexusState(state);
+    }
+
+    function fillDemoOtp() {
+        document.getElementById('otp-input').value = currentOtp;
+    }
+
+    async function handleVerifyOtp(e) {
+        e.preventDefault();
+        const val = document.getElementById('otp-input').value.trim();
+        if (val !== currentOtp) {
+            alert('Invalid OTP code.');
+            return;
+        }
+        state.isAuthenticated = true;
+        saveNexusState(state);
+        await syncAndCheckApproval();
+    }
+
+    async function handleJobOffer(e) {
+        e.preventDefault();
+        const first = document.getElementById('jo-first').value.trim();
+        const middle = document.getElementById('jo-middle').value.trim();
+        const last = document.getElementById('jo-last').value.trim();
+        const file = document.getElementById('jo-file').files[0];
+        const fullName = `${first} ${middle} ${last}`.replace(/\s+/g, ' ').trim();
+
+        state.user.firstName = first;
+        state.user.middleName = middle;
+        state.user.lastName = last;
+        state.user.name = fullName;
+        state.user.jobOfferDoc = file ? file.name : 'JobOffer.pdf';
+        state.onboardingStatus = 'pending_hr';
+
+        const record = {
+            id: `hr-${Date.now()}`,
+            name: fullName,
+            email: state.user.email,
+            position: state.user.position || 'Senior Software Engineer',
+            engagement: state.user.engagement || 'Full-Time',
+            bu: state.user.bu || 'Engineering',
+            sourceDoc: state.user.jobOfferDoc,
+            driveUrl: '',
+            dateSubmitted: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+            status: 'New',
+        };
+        const idx = state.hrSubmissions.findIndex(r => r.email === state.user.email);
+        if (idx >= 0) state.hrSubmissions[idx] = record;
+        else state.hrSubmissions.unshift(record);
+        saveNexusState(state);
+
+        if (getNexusApiUrl() && file) {
+            try {
+                const base64 = await nexusFileToBase64(file);
+                const res = await nexusCallApi({
+                    action: 'submitJobOffer',
+                    name: fullName,
+                    email: state.user.email,
+                    position: record.position,
+                    engagement: record.engagement,
+                    bu: record.bu,
+                    fileName: file.name,
+                    mimeType: file.type,
+                    fileBase64: base64,
+                });
+                if (res && res.ok && res.drive && res.drive.url) {
+                    record.driveUrl = res.drive.url;
+                    saveNexusState(state);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+        renderEmployeeView();
+    }
+
+    async function syncAndCheckApproval() {
+        if (getNexusApiUrl()) {
+            try {
+                const res = await nexusCallApi(null, true, state.user.email);
+                if (res && res.ok && res.state) {
+                    if (Array.isArray(res.state.hrSubmissions)) {
+                        state.hrSubmissions = res.state.hrSubmissions;
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        } else {
+            state = loadNexusState();
+        }
+        const match = state.hrSubmissions.find(r => r.email.toLowerCase() === (state.user.email || '').toLowerCase());
+        if (match && match.status === 'Verified') {
+            state.onboardingStatus = 'approved';
+            state.user.name = match.name || state.user.name;
+            state.user.position = match.position || state.user.position;
+            state.user.bu = match.bu || state.user.bu;
+        }
+        saveNexusState(state);
+        renderEmployeeView();
+    }
+
+    function logoutEmployee() {
+        state.isAuthenticated = false;
+        saveNexusState(state);
+        renderEmployeeView();
+    }
+
+    function setTab(tab) {
+        activeTab = tab;
+        document.getElementById('tab-req').className = tab === 'requirements'
+            ? 'px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white'
+            : 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700';
+        document.getElementById('tab-tasks').className = tab === 'tasks'
+            ? 'px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white'
+            : 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700';
+        document.getElementById('panel-requirements').classList.toggle('hidden', tab !== 'requirements');
+        document.getElementById('panel-tasks').classList.toggle('hidden', tab !== 'tasks');
+    }
+
+    function toggleRequirement(id) {
+        const req = state.requirements.find(r => r.id === id);
+        if (req) {
+            req.acknowledged = !req.acknowledged;
+            saveNexusState(state);
+            renderRequirements();
+        }
+    }
+
+    async function submitTask(taskId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        const fileInput = document.getElementById(`task-file-${taskId}`);
+        const noteInput = document.getElementById(`task-note-${taskId}`);
+        const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+
+        task.fileName = file ? file.name : `${task.title.replace(/\s+/g, '_')}.pdf`;
+        task.note = noteInput ? noteInput.value.trim() : '';
+        task.status = 'Sent';
+        task.sentAt = new Date().toLocaleString();
+
+        if (getNexusApiUrl() && file) {
+            try {
+                const base64 = await nexusFileToBase64(file);
+                const res = await nexusCallApi({
+                    action: 'submitTaskFile',
+                    taskId: task.id,
+                    email: state.user.email,
+                    title: task.title,
+                    recipient: task.recipient,
+                    fileName: file.name,
+                    mimeType: file.type,
+                    fileBase64: base64,
+                    note: task.note,
+                });
+                if (res && res.ok && res.drive && res.drive.url) {
+                    task.driveUrl = res.drive.url;
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+        saveNexusState(state);
+        renderTasks();
+    }
+
+    function renderRequirements() {
+        const panel = document.getElementById('panel-requirements');
+        panel.innerHTML = state.requirements.map(req => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-4">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">${req.title}</h3>
+            <p class="text-xs text-slate-500">Reminder • Due: ${req.due}</p>
+          </div>
+          <button onclick="toggleRequirement('${req.id}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold ${req.acknowledged ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-600 text-white'}">
+            ${req.acknowledged ? 'Acknowledged ✓' : 'Acknowledge'}
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function renderTasks() {
+        const panel = document.getElementById('panel-tasks');
+        panel.innerHTML = state.tasks.map(task => {
+            const linksHtml = (task.links || []).map(l => `
+          <a href="${l.url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100">${l.label} ↗</a>
+        `).join('');
+            return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="font-bold text-slate-900">${task.title}</h3>
+              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${task.status === 'Sent' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${task.status}</span>
+            </div>
+            <p class="text-xs text-slate-600">${task.description}</p>
+            ${linksHtml ? `<div class="flex flex-wrap gap-2">${linksHtml}</div>` : ''}
+            <input id="task-file-${task.id}" type="file" class="block w-full text-xs text-slate-500 border border-slate-200 rounded-xl p-1.5" />
+            <input id="task-note-${task.id}" type="text" value="${task.note || ''}" placeholder="Optional note..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <button onclick="submitTask('${task.id}')" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+              ${task.status === 'Sent' ? 'Re-send File' : 'Upload & Send'}
+            </button>
+            ${task.driveUrl ? `<a href="${task.driveUrl}" target="_blank" class="block text-xs text-indigo-600 underline">View in Google Drive</a>` : ''}
+          </div>
+        `;
+        }).join('');
+    }
+
+    function renderEmployeeView() {
+        const gate = document.getElementById('emp-auth-gate');
+        const dash = document.getElementById('emp-dashboard');
+        const logoutBtn = document.getElementById('emp-logout-btn');
+
+        if (!state.isAuthenticated || state.onboardingStatus !== 'approved') {
+            gate.classList.remove('hidden');
+            dash.classList.add('hidden');
+            logoutBtn.classList.add('hidden');
+
+            document.getElementById('step-otp').classList.toggle('hidden', state.isAuthenticated);
+            document.getElementById('step-joboffer').classList.toggle('hidden', !state.isAuthenticated || state.onboardingStatus === 'pending_hr');
+            document.getElementById('step-pending').classList.toggle('hidden', !state.isAuthenticated || state.onboardingStatus !== 'pending_hr');
+            document.getElementById('pending-name').textContent = state.user.name || state.user.email;
+            document.getElementById('pending-doc').textContent = state.user.jobOfferDoc || 'JobOffer.pdf';
+            return;
+        }
+
+        gate.classList.add('hidden');
+        dash.classList.remove('hidden');
+        logoutBtn.classList.remove('hidden');
+        document.getElementById('emp-welcome-name').textContent = `Welcome, ${state.user.name}`;
+        document.getElementById('emp-welcome-meta').textContent = `${state.user.position} • ${state.user.bu} • ${state.user.email}`;
+        renderRequirements();
+        renderTasks();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        syncAndCheckApproval();
+    });
+</script>

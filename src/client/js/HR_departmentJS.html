@@ -1,0 +1,115 @@
+<script>
+    let state = loadNexusState();
+    let isHRLoggedIn = sessionStorage.getItem('nexushr_hr_auth') === '1';
+
+    function handleHRLogin(e) {
+        e.preventDefault();
+        const email = document.getElementById('hr-email').value.trim().toLowerCase();
+        const pass = document.getElementById('hr-password').value;
+        if (email === 'hr.admin@nexushr.com' && pass === 'Admin@123') {
+            isHRLoggedIn = true;
+            sessionStorage.setItem('nexushr_hr_auth', '1');
+            renderHR();
+        } else {
+            alert('Invalid HR credentials.');
+        }
+    }
+
+    function logoutHR() {
+        isHRLoggedIn = false;
+        sessionStorage.removeItem('nexushr_hr_auth');
+        renderHR();
+    }
+
+    async function syncFromSheets() {
+        state = loadNexusState();
+        if (getNexusApiUrl()) {
+            try {
+                const res = await nexusCallApi(null, true, '');
+                if (res && res.ok && res.state && Array.isArray(res.state.hrSubmissions)) {
+                    state.hrSubmissions = res.state.hrSubmissions;
+                    saveNexusState(state);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+        renderSubmissions();
+    }
+
+    async function verifySubmission(id, status) {
+        const row = state.hrSubmissions.find(r => r.id === id);
+        if (!row) return;
+        row.status = status;
+        if (status === 'Verified' && row.email === state.user.email) {
+            state.onboardingStatus = 'approved';
+        }
+        saveNexusState(state);
+        if (getNexusApiUrl()) {
+            try {
+                await nexusCallApi({ action: 'updateSubmissionStatus', id, status });
+            } catch (err) {
+                console.error(err);
+            }
+        }
+        renderSubmissions();
+    }
+
+    function handleCreateTask(e) {
+        e.preventDefault();
+        const title = document.getElementById('new-task-title').value.trim();
+        const recipient = document.getElementById('new-task-recipient').value.trim();
+        const linkLabel = document.getElementById('new-task-link-label').value.trim();
+        const linkUrl = document.getElementById('new-task-link-url').value.trim();
+        const description = document.getElementById('new-task-desc').value.trim();
+
+        state.tasks.unshift({
+            id: `task-${Date.now()}`,
+            role: 'All',
+            title,
+            description,
+            due: 'Dec 30, 2026',
+            priority: 'High',
+            recipient,
+            links: linkLabel && linkUrl ? [{ label: linkLabel, url: linkUrl }] : [],
+            status: 'Pending',
+            fileName: '',
+            driveUrl: '',
+            note: '',
+            sentAt: '',
+        });
+        saveNexusState(state);
+        e.target.reset();
+        alert('Task added for employees.');
+    }
+
+    function renderSubmissions() {
+        const tbody = document.getElementById('hr-submissions-body');
+        tbody.innerHTML = state.hrSubmissions.map(r => `
+        <tr>
+          <td class="py-3 pr-4 font-semibold">${r.name}</td>
+          <td class="py-3 pr-4 text-slate-600">${r.email}</td>
+          <td class="py-3 pr-4">${r.position}</td>
+          <td class="py-3 pr-4">${r.bu}</td>
+          <td class="py-3 pr-4 text-xs">
+            ${r.driveUrl ? `<a href="${r.driveUrl}" target="_blank" class="text-indigo-600 underline">${r.sourceDoc}</a>` : r.sourceDoc}
+          </td>
+          <td class="py-3 pr-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${r.status === 'Verified' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${r.status}</span></td>
+          <td class="py-3">
+            <button onclick="verifySubmission('${r.id}', 'Verified')" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Verify</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderHR() {
+        document.getElementById('hr-login-gate').classList.toggle('hidden', isHRLoggedIn);
+        document.getElementById('hr-dashboard').classList.toggle('hidden', !isHRLoggedIn);
+        document.getElementById('hr-logout-btn').classList.toggle('hidden', !isHRLoggedIn);
+        if (isHRLoggedIn) {
+            syncFromSheets();
+        }
+    }
+
+    window.addEventListener('DOMContentLoaded', renderHR);
+</script>

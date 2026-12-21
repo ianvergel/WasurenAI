@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <?!= include('client/partials/Head'); ?>
+</head>
+
+<body class="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <header class="sticky top-0 z-30 bg-white border-b border-slate-200">
+        <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-slate-900 text-white font-bold flex items-center justify-center">HR
+                </div>
+                <div>
+                    <span class="font-bold text-slate-900">Wasuren<span class="text-indigo-600">AI</span> Admin</span>
+                    <span class="block text-[11px] text-slate-500">HR Portal (hr.html)</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="syncFromSheets()"
+                    class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">Sync
+                    Sheets</button>
+                <a href="./employee.html"
+                    class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">Employee
+                    Portal →</a>
+                <button id="hr-logout-btn" onclick="logoutHR()"
+                    class="hidden px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">Sign
+                    Out</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- HR Login -->
+    <main id="hr-login-gate" class="flex-1 flex items-center justify-center p-4">
+        <form onsubmit="handleHRLogin(event)"
+            class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-lg p-7 space-y-4">
+            <h1 class="text-xl font-bold text-center">HR Admin Sign In</h1>
+            <p class="text-xs text-slate-500 text-center">Demo: hr.admin@nexushr.com / Admin@123</p>
+            <input id="hr-email" type="email" required value="hr.admin@nexushr.com"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            <input id="hr-password" type="password" required value="Admin@123"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            <button type="submit"
+                class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Sign
+                In</button>
+        </form>
+    </main>
+
+    <!-- HR Dashboard -->
+    <main id="hr-dashboard" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 py-8 space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+            <h2 class="text-lg font-bold">Applicant Submissions &amp; Job Offer Verification</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                            <th class="py-2.5 pr-4">Name</th>
+                            <th class="py-2.5 pr-4">Gmail</th>
+                            <th class="py-2.5 pr-4">Position</th>
+                            <th class="py-2.5 pr-4">BU</th>
+                            <th class="py-2.5 pr-4">Drive File</th>
+                            <th class="py-2.5 pr-4">Status</th>
+                            <th class="py-2.5">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="hr-submissions-body" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+            <h2 class="text-lg font-bold">Create Task (Hidden Recipient + Links)</h2>
+            <form onsubmit="handleCreateTask(event)" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input id="new-task-title" type="text" required placeholder="Task Title"
+                    class="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                <input id="new-task-recipient" type="email" required
+                    placeholder="Hidden Recipient Email (e.g. payroll@company.com)"
+                    class="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                <input id="new-task-link-label" type="text" placeholder="Link Label (e.g. Policy Portal)"
+                    class="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                <input id="new-task-link-url" type="url" placeholder="https://example.com/policy"
+                    class="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                <textarea id="new-task-desc" required placeholder="Task instructions..."
+                    class="md:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"></textarea>
+                <button type="submit"
+                    class="md:col-span-2 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold">Add
+                    Task to Employee Portal</button>
+            </form>
+        </div>
+    </main>
+</body>
+
+</html>
