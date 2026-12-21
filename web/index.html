@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WasurenAI</title>
+</head>
+<body>
+  <script>
+    const search = window.location.search || "";
+    const params = new URLSearchParams(search);
+    const target = params.get("invite") ? "applicant.html" : "hr.html";
+    window.location.replace(target + search);
+  </script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WasurenAI — Applicant Onboarding</title>
+  <script src="./shared.js"></script>
+  <style>
+    :root { --bg:#f4f6f9; --card:#fff; --text:#111827; --muted:#6b7280; --border:#e5e7eb; --accent:#2563eb; --ok:#15803d; --warn:#b45309; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); }
+    .hidden { display:none !important; }
+    header { background:var(--card); border-bottom:1px solid var(--border); padding:14px 24px; }
+    .brand { font-weight:800; font-size:1.15rem; }
+    .brand span { color:var(--accent); }
+    .container { max-width:920px; margin:24px auto; padding:0 20px; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; margin-bottom:18px; }
+    label { display:block; font-size:0.84rem; font-weight:600; margin:10px 0 4px; }
+    input { width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-size:0.92rem; }
+    button.primary { background:var(--accent); color:#fff; border:none; padding:10px 16px; border-radius:8px; cursor:pointer; font-weight:600; }
+    .task-item { border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:12px; background:#fafafa; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.76rem; font-weight:700; }
+    .badge.ok { background:#dcfce7; color:var(--ok); }
+    .badge.warn { background:#fef3c7; color:var(--warn); }
+    .notice { margin-top:12px; padding:10px 12px; border-radius:8px; background:#eff6ff; color:#1e3a8a; font-size:0.88rem; }
+  </style>
+</head>
+<body>
+  <header><div class="brand">Wasuren<span>AI</span></div></header>
+
+  <main class="container">
+    <div class="card">
+      <h1>Applicant Onboarding</h1>
+      <p id="invite-meta" style="color:var(--muted);">Checking invite link...</p>
+      <div id="invalid-msg" class="notice hidden">Invalid or missing invite link. Please contact HR.</div>
+    </div>
+
+    <div id="step1-card" class="card">
+      <h2>Step 1: Details & Job Offer</h2>
+      <form id="profile-form">
+        <div class="grid-2">
+          <div><label>First Name</label><input id="first" required /></div>
+          <div><label>Middle Name</label><input id="middle" /></div>
+          <div><label>Last Name</label><input id="last" required /></div>
+          <div><label>Personal Email</label><input id="email" type="email" required /></div>
+        </div>
+        <label>Upload Job Offer File</label>
+        <input id="offer-file" type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" required />
+        <button class="primary" type="submit" style="margin-top:14px;">Submit Job Offer</button>
+      </form>
+      <div id="step1-status" class="notice hidden"></div>
+    </div>
+
+    <div id="tasks-card" class="card hidden">
+      <h2>Step 2: Assigned Tasks & Requirements</h2>
+      <div id="tasks-list"></div>
+    </div>
+  </main>
+
+  <script>
+    const inviteId = new URLSearchParams(window.location.search).get("invite");
+    let state = loadState();
+
+    function render() {
+      state = loadState();
+      const invite = state.invites[inviteId];
+      if (!invite) {
+        document.getElementById("invite-meta").textContent = "";
+        document.getElementById("invalid-msg").classList.remove("hidden");
+        document.getElementById("step1-card").classList.add("hidden");
+        return;
+      }
+
+      document.getElementById("invite-meta").textContent =
+        `Category: ${invite.category}${invite.label ? " · " + invite.label : ""}`;
+
+      const existing = state.applicants[inviteId];
+      if (existing) {
+        document.getElementById("first").value = existing.firstName || "";
+        document.getElementById("middle").value = existing.middleName || "";
+        document.getElementById("last").value = existing.lastName || "";
+        document.getElementById("email").value = existing.personalEmail || "";
+
+        const statusEl = document.getElementById("step1-status");
+        statusEl.classList.remove("hidden");
+        statusEl.textContent = existing.offerConfirmed
+          ? `Job Offer confirmed (${existing.jobOffer?.name || "file"}). Tasks unlocked.`
+          : `Job Offer submitted (${existing.jobOffer?.name || "file"}). Waiting for HR confirmation.`;
+      }
+
+      if (existing?.offerConfirmed) {
+        document.getElementById("tasks-card").classList.remove("hidden");
+        const myTasks = state.tasks.filter(t => t.category === invite.category);
+        document.getElementById("tasks-list").innerHTML = myTasks.length ? myTasks.map(t => {
+          const uploaded = existing.submissions?.[t.id];
+          return `<div class="task-item"><strong>${escapeHtml(t.title)}</strong><p style="color:var(--muted);margin:6px 0;">${escapeHtml(t.description || "")}</p><input type="file" onchange="uploadTask('${t.id}', this.files[0])" /><div style="margin-top:8px;">${uploaded ? `<span class="badge ok">Uploaded: ${escapeHtml(uploaded.name)}</span>` : `<span class="badge warn">Not uploaded</span>`}</div></div>`;
+        }).join("") : `<p style="color:var(--muted);">No tasks in this category yet.</p>`;
+      }
+    }
+
+    document.getElementById("profile-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const invite = state.invites[inviteId];
+      const file = document.getElementById("offer-file").files[0];
+      if (!invite || !file) return;
+
+      const jobOffer = await fileToPayload(file);
+      const prev = state.applicants[inviteId];
+      state.applicants[inviteId] = {
+        inviteId,
+        category: invite.category,
+        firstName: document.getElementById("first").value.trim(),
+        middleName: document.getElementById("middle").value.trim(),
+        lastName: document.getElementById("last").value.trim(),
+        personalEmail: document.getElementById("email").value.trim(),
+        jobOffer,
+        offerConfirmed: prev?.offerConfirmed || false,
+        submissions: prev?.submissions || {}
+      };
+      saveState(state);
+      await apiCall("submitOffer", { applicant: state.applicants[inviteId] });
+      render();
+    });
+
+    window.uploadTask = async function (taskId, file) {
+      if (!file || !state.applicants[inviteId]?.offerConfirmed) return;
+      const payload = await fileToPayload(file);
+      state.applicants[inviteId].submissions = state.applicants[inviteId].submissions || {};
+      state.applicants[inviteId].submissions[taskId] = payload;
+      saveState(state);
+      await apiCall("uploadTaskFile", { inviteId, taskId, file: payload });
+      render();
+    };
+
+    render();
+  </script>
+</body>
+</html>
