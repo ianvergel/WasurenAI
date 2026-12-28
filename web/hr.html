@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,38 +8,361 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="./shared.js"></script>
   <style>
-    :root { --bg:#f4f6f9; --card:#fff; --text:#111827; --muted:#6b7280; --border:#e5e7eb; --accent:#2563eb; --ok:#15803d; --warn:#b45309; }
-    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
-    body { margin:0; background:var(--bg); color:var(--text); }
-    .hidden { display:none !important; }
-    header { background:var(--card); border-bottom:1px solid var(--border); padding:14px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
-    .brand { font-weight:800; font-size:1.15rem; }
-    .brand span { color:var(--accent); }
-    .user-bar { display:flex; align-items:center; gap:12px; }
-    .user-bar img { width:34px; height:34px; border-radius:999px; object-fit:cover; }
-    .container { max-width:1120px; margin:24px auto; padding:0 20px; }
-    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px; }
-    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-bottom:18px; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; }
-    .login-wrap { min-height:calc(100vh - 70px); display:grid; place-items:center; padding:20px; }
-    .login-card { max-width:420px; width:100%; text-align:center; }
-    label { display:block; font-size:0.84rem; font-weight:600; margin:10px 0 4px; }
-    input, select, textarea { width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-size:0.92rem; }
-    button { border:1px solid var(--border); background:#fff; padding:9px 14px; border-radius:8px; cursor:pointer; font-weight:600; font-size:0.88rem; }
-    button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
-    button.ok { background:var(--ok); color:#fff; border-color:var(--ok); }
-    .stat-label { color:var(--muted); font-size:0.82rem; }
-    .stat-value { font-size:1.6rem; font-weight:800; margin-top:4px; }
-    table { width:100%; border-collapse:collapse; font-size:0.88rem; }
-    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
-    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.76rem; font-weight:700; background:#eef2ff; color:var(--accent); }
-    .badge.ok { background:#dcfce7; color:var(--ok); }
-    .badge.warn { background:#fef3c7; color:var(--warn); }
-    .task-item { border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:12px; background:#fafafa; }
-    .invite-box { background:#f8fafc; border:1px dashed #cbd5e1; padding:10px; border-radius:8px; font-size:0.84rem; word-break:break-all; margin-top:8px; }
-    .notice { margin-top:10px; padding:10px 12px; border-radius:8px; background:#eff6ff; color:#1e3a8a; font-size:0.86rem; }
+    :root {
+      --bg: #f4f6f9;
+      --card: #fff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #2563eb;
+      --ok: #15803d;
+      --warn: #b45309;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    body:has(#hr-login-view:not(.hidden))>header {
+      display: none;
+    }
+
+    #hr-login-view {
+      min-height: 97vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #ffffff;
+    }
+
+    #hr-login-view .shell {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      width: min(980px, 100%);
+      min-height: 550px;
+      background: #fff;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(30, 58, 138, .22);
+    }
+
+    #hr-login-view .hero {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 34px 64px 30px 34px;
+      color: #fff;
+      background: radial-gradient(circle at 25% 20%, #60a5fa, #2563eb 45%, #1e1b8f);
+    }
+
+    #hr-login-view .logo {
+      font-weight: 800;
+      font-size: 1.15rem;
+    }
+
+    #hr-login-view .hero h2 {
+      margin: 0 0 8px;
+      font-size: 2.1rem;
+      line-height: 1.15;
+    }
+
+    #hr-login-view .hero p {
+      margin: 0;
+      color: #dbeafe;
+    }
+
+    #hr-login-view .art {
+      width: 100%;
+      max-width: 320px;
+      align-self: center;
+    }
+
+    #hr-login-view .wave {
+      position: absolute;
+      top: 0;
+      right: -1px;
+      height: 100%;
+      width: 52px;
+      fill: #fff;
+    }
+
+    #hr-login-view ol {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      counter-reset: step;
+    }
+
+    #hr-login-view li {
+      counter-increment: step;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .16);
+      font-size: .82rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+
+    #hr-login-view li::before {
+      content: counter(step);
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      margin-bottom: 18px;
+      border-radius: 50%;
+      background: #fff;
+      color: #1e1b8f;
+      font-size: .75rem;
+    }
+
+    #hr-login-view .panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 40px 32px;
+    }
+
+    #hr-login-view h1 {
+      margin: 0 0 8px;
+      font-size: 1.7rem;
+    }
+
+    #hr-login-view .panel p {
+      margin: 0 0 28px;
+      color: #6b7280;
+    }
+
+    #hr-login-view #g_id_signin {
+      min-height: 44px;
+    }
+
+    #hr-login-view .help {
+      margin: 28px 0 0;
+      font-size: .82rem;
+    }
+
+    @media (max-width:760px) {
+      #hr-login-view {
+        padding: 14px;
+      }
+
+      #hr-login-view .shell {
+        grid-template-columns: 1fr;
+        min-height: 0;
+      }
+
+      #hr-login-view .hero {
+        padding: 24px;
+      }
+
+      #hr-login-view .art,
+      #hr-login-view .wave,
+      #hr-login-view ol {
+        display: none;
+      }
+
+      #hr-login-view .panel {
+        padding: 32px 12px;
+      }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      font-weight: 800;
+      font-size: 1.15rem;
+    }
+
+    .brand span {
+      color: var(--accent);
+    }
+
+    .user-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .user-bar img {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      object-fit: cover;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 24px auto;
+      padding: 0 20px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .login-wrap {
+      min-height: calc(100vh - 70px);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .login-card {
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+    }
+
+    label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      margin: 10px 0 4px;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 9px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    button.ok {
+      background: var(--ok);
+      color: #fff;
+      border-color: var(--ok);
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: #eef2ff;
+      color: var(--accent);
+    }
+
+    .badge.ok {
+      background: #dcfce7;
+      color: var(--ok);
+    }
+
+    .badge.warn {
+      background: #fef3c7;
+      color: var(--warn);
+    }
+
+    .task-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 12px;
+      background: #fafafa;
+    }
+
+    .invite-box {
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      word-break: break-all;
+      margin-top: 8px;
+    }
+
+    .notice {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #eff6ff;
+      color: #1e3a8a;
+      font-size: 0.86rem;
+    }
   </style>
 </head>
+
 <body>
   <header>
     <div class="brand">Wasuren<span>AI</span> · HR</div>
@@ -52,23 +376,66 @@
     </div>
   </header>
 
-  <section id="hr-login-view" class="login-wrap">
-    <div class="card login-card">
-      <h1>HR Sign In</h1>
-      <p style="color:var(--muted);">Sign in with your work Google account.</p>
-      <div style="display:flex;justify-content:center;margin-top:16px;">
-        <div id="g_id_signin"></div>
+  <section id="hr-login-view">
+    <div class="shell">
+      <div class="hero">
+        <div class="logo">WasurenAI</div>
+        <div>
+          <h2>Start every new hire right</h2>
+          <p>Set the tasks, send the link, and track each upload in one place.</p>
+        </div>
+        <svg class="art" viewBox="0 0 320 150" aria-hidden="true">
+          <ellipse cx="160" cy="80" rx="150" ry="65" fill="#fff" opacity=".12" />
+          <g transform="rotate(-9 100 75)">
+            <rect x="60" y="25" width="90" height="112" rx="10" fill="#fff" />
+            <path d="M76 50h58M76 68h58M76 86h36" stroke="#93c5fd" stroke-width="7" stroke-linecap="round" />
+          </g>
+          <g transform="rotate(8 210 80)">
+            <rect x="165" y="35" width="95" height="100" rx="10" fill="#fbbf24" />
+            <circle cx="212" cy="78" r="24" fill="#fff" />
+            <path d="M201 78l8 8 15-16" fill="none" stroke="#15803d" stroke-width="6" stroke-linecap="round"
+              stroke-linejoin="round" />
+            <path d="M188 118h48" stroke="#fff" stroke-width="7" stroke-linecap="round" />
+          </g>
+        </svg>
+        <ol>
+          <li>Create tasks</li>
+          <li>Invite the applicant</li>
+          <li>Confirm the offer</li>
+        </ol>
+        <svg class="wave" viewBox="0 0 50 500" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M50 0H30C-10 90 55 170 20 260S0 420 30 500H50Z" />
+        </svg>
       </div>
-      <div id="hr-auth-msg" class="notice hidden"></div>
+
+      <div class="panel">
+        <h1>HR Sign In</h1>
+        <p>Sign in with your work Google account.</p>
+        <div id="g_id_signin"></div>
+        <div id="hr-auth-msg" class="notice hidden"></div>
+        <p class="help">Trouble signing in? Ask your HR system admin.</p>
+      </div>
     </div>
   </section>
 
   <section id="hr-dashboard-view" class="container hidden">
     <div class="stats">
-      <div class="card"><div class="stat-label">Categories</div><div id="stat-cats" class="stat-value">0</div></div>
-      <div class="card"><div class="stat-label">Tasks</div><div id="stat-tasks" class="stat-value">0</div></div>
-      <div class="card"><div class="stat-label">Applicants</div><div id="stat-apps" class="stat-value">0</div></div>
-      <div class="card"><div class="stat-label">Confirmed Offers</div><div id="stat-confirmed" class="stat-value">0</div></div>
+      <div class="card">
+        <div class="stat-label">Categories</div>
+        <div id="stat-cats" class="stat-value">0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Tasks</div>
+        <div id="stat-tasks" class="stat-value">0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Applicants</div>
+        <div id="stat-apps" class="stat-value">0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Confirmed Offers</div>
+        <div id="stat-confirmed" class="stat-value">0</div>
+      </div>
     </div>
 
     <div class="grid-2" style="margin-bottom:18px;">
@@ -104,7 +471,14 @@
       <div style="overflow-x:auto;">
         <table>
           <thead>
-            <tr><th>Applicant</th><th>Personal Email</th><th>Category</th><th>Job Offer</th><th>Status</th><th>Action</th></tr>
+            <tr>
+              <th>Applicant</th>
+              <th>Personal Email</th>
+              <th>Category</th>
+              <th>Job Offer</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
           </thead>
           <tbody id="applicants-tbody"></tbody>
         </table>
@@ -239,4 +613,5 @@
     };
   </script>
 </body>
+
 </html>
