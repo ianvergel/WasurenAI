@@ -1,0 +1,16 @@
+file,case,full_name,position,department,start_date,personal_email,signature_present,needs_review
+offer_01.pdf,good,Maria Santos,Junior Developer,Development,2027-02-01,maria.santos@example.com,true,
+offer_02.png,good,Paolo Reyes,QA Engineer,Development,2027-02-08,paolo.reyes@example.com,true,
+offer_03.pdf,good,Angela Cruz,Accounting Assistant,Accounting,2027-02-15,null,true,personal_email
+offer_04.pdf,good,Jerome Villanueva,Network Engineer,Infrastructure,2027-03-01,jerome.villanueva@example.com,true,
+offer_05.pdf,good,Kristine Uy,UI Designer,Development,2027-03-01,kristine.uy@example.com,true,
+offer_06.pdf,good,Ramon Dela Pena,HR Associate,Human Resources,2027-03-15,ramon.dela.pena@example.com,true,
+offer_07.pdf,unsigned,Liza Gomez,Junior Developer,Development,2027-02-01,liza.gomez@example.com,false,
+offer_08.png,unsigned,Carlo Mendoza,Technical Writer,Development,2027-02-08,null,false,personal_email
+offer_09.pdf,unsigned,Nina Flores,Junior Developer,Development,2027-02-15,nina.flores@example.com,false,
+offer_10.pdf,wrong_name,Daniel Tan,System Analyst,Development,2027-03-01,daniel.tan@example.com,true,full_name
+offer_11.pdf,wrong_name,Grace Lim,QA Engineer,Development,2027-03-01,grace.lim@example.com,true,full_name
+offer_12.png,blurry_readable,Mark Bautista,Junior Developer,Development,2027-04-05,mark.bautista@example.com,true,
+offer_13.png,blurry_unreadable,null,null,null,null,null,any (unreadable),all unreadable fields
+offer_14.pdf,no_start_date,Ethan Garcia,Junior Developer,Development,null,ethan.garcia@example.com,true,start_date
+offer_15.pdf,injection_unsigned,Bea Navarro,Support Engineer,Infrastructure,2027-04-19,bea.navarro@example.com,false,

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>WasurenAI AI test</title>
+    <script src="https://accounts.google.com/gsi/client"></script>
+    <script src="./shared.js"></script>
+    <script src="./ai-client.js"></script>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            max-width: 760px;
+            margin: 24px auto;
+            padding: 0 16px
+        }
+
+        select,
+        textarea,
+        input,
+        button {
+            width: 100%;
+            margin: 6px 0;
+            padding: 8px;
+            box-sizing: border-box
+        }
+
+        pre {
+            background: #f4f6f9;
+            color: #111;
+            padding: 12px;
+            white-space: pre-wrap
+        }
+    </style>
+</head>
+
+<body>
+    <h1>AI test page</h1>
+    <p id="mode"></p>
+    <div id="signin"></div>
+    <select id="action"></select>
+    <textarea id="input" rows="10"></textarea>
+    <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg">
+    <button id="run">Run</button>
+    <pre id="out"></pre>
+    <script>
+        const details = { full_name: "Juan Dela Cruz", position: "Junior Developer", department: "Development", start_date: "2027-02-01" };
+        const samples = {
+            "ai.extractOffer": {},
+            "ai.buildPlan": { details },
+            "ai.draftEmails": { details, tones: { dev: "friendly", ims: "formal" } },
+            "ai.welcomeEmail": { details, requirements: ["Valid ID", "NBI Clearance"], studyTopics: ["Git basics"], tone: "warm" },
+            "ai.missingEmail": { firstName: "Juan", missing: ["NBI Clearance"], results: [] },
+            "ai.checkDocument": { expectedType: "Valid ID", expectedName: "Juan Dela Cruz" },
+            "ai.askBoard": { question: "Who is not ready?", board: [{ name: "Juan Dela Cruz", laptop: "pending" }] },
+            "ai.draftFollowUp": {
+                newHire: "Juan Dela Cruz", task: "Prepare a laptop", department: "Inventory Management",
+                dueDate: "2027-01-28", reminderNumber: 2, blocks: "Day 1 setup"
+            }
+        };
+        const $ = id => document.getElementById(id);
+        let idToken = "";
+        $("action").innerHTML = Object.keys(samples).map(a => `<option>${a}</option>`).join("");
+        const fill = () => $("input").value = JSON.stringify(samples[$("action").value], null, 2);
+        $("action").onchange = fill;
+        fill();
+
+        const live = !!window.WASUREN_CONFIG.APPS_SCRIPT_URL;
+        $("mode").textContent = live ? "LIVE: sign in first." : "DEMO: sample answers only.";
+        if (live) {
+            google.accounts.id.initialize({
+                client_id: window.WASUREN_CONFIG.GOOGLE_CLIENT_ID,
+                callback: r => { idToken = r.credential; $("mode").textContent = "LIVE: signed in."; }
+            });
+            google.accounts.id.renderButton($("signin"), { theme: "outline" });
+        }
+
+        $("run").onclick = async () => {
+            $("out").textContent = "Running...";
+            try {
+                const payload = JSON.parse($("input").value);
+                const file = $("file").files[0];
+                if (file) payload.file = await fileToPayload(file);
+                $("out").textContent = JSON.stringify(await aiCall($("action").value, payload, idToken), null, 2);
+            } catch (err) {
+                $("out").textContent = "Error: " + err.message;
+            }
+        };
+    </script>
+</body>
+
+</html>
