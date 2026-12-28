@@ -1,0 +1,5 @@
+file,expectedType,expectedName,readable,matches_type,matches_name
+id_good.png,Sample Company ID,Maria Santos,true,true,true
+id_wrong_name.png,Sample Company ID,Maria Santos,true,true,false
+id_blurry.png,Sample Company ID,Maria Santos,false,any,any
+wrong_type.png,Sample Company ID,Maria Santos,true,false,true
