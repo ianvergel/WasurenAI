@@ -1,4 +1,4 @@
-const AI_MODEL = 'gemini-4-hydrogen';
+const AI_MODEL = 'gemini-3.5-flash-lite';
 
 const DEPARTMENTS = [
     { id: 'dev', tone: 'friendly', name: 'Development Unit', to: '', need: 'Heads-up that the new hire is joining' },

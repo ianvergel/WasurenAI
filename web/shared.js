@@ -1,7 +1,7 @@
 window.WASUREN_CONFIG = {
   GOOGLE_CLIENT_ID: "411862982151-iar3ckis7qicjfucc61j938lt8nghoql.apps.googleusercontent.com",
   ALLOWED_HR_DOMAIN: "awsys-i.com", // e.g., "awsys-i.com"
-  APPS_SCRIPT_URL: "",  // Blank uses localStorage demo mode
+  APPS_SCRIPT_URL: "https://script.google.com/a/macros/awsys-i.com/s/AKfycbwaR0nBANNxBc0qJSjWZSLe9BaHz6UwjwsD8XvJxBFCEvaqnlezBwYBWvX57ukxwSNSmw/exec",  // Blank uses localStorage demo mode
   STORAGE_KEY: "wasurenai_state_v1"
 };
 

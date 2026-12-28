@@ -22,15 +22,19 @@ function gemini_(instruction, parts, schema) {
                     }]
                 },
                 contents: [{ role: 'user', parts: parts }],
-                generationConfig: { responseMimeType: 'application/json', responseSchema: schema }
+                generationConfig: {
+                    responseMimeType: 'application/json',
+                    responseSchema: schema,
+                    thinkingConfig: { thinkingLevel: 'low' }
+                }
             })
         };
         const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + AI_MODEL + ':generateContent';
         let res;
         for (let attempt = 0; ; attempt++) {
             res = UrlFetchApp.fetch(url, options);
-            if (res.getResponseCode() !== 429 || attempt === 3) break;
-            Utilities.sleep(2000 * Math.pow(2, attempt)); // 2s, 4s, 8s
+            if ([429, 500, 503].indexOf(res.getResponseCode()) === -1 || attempt === 3) break;
+            Utilities.sleep(2000 * Math.pow(2, attempt));
         }
         status = res.getResponseCode();
         if (status !== 200) throw new Error('AI request failed (' + status + ').');
@@ -70,7 +74,7 @@ function logAi_(instruction, status, result, started) {
         const sheet = book.getSheetByName('AiLog') || book.insertSheet('AiLog');
         if (sheet.getLastRow() === 0) sheet.appendRow(['Time', 'Task', 'HTTP', 'Result', 'Seconds']);
         sheet.appendRow([new Date(), instruction.slice(0, 40), status,
-        result.startsWith('Bad AI') || result.startsWith('AI ') || result === 'OK' ? result : 'Error',
+        result.slice(0, 150),
         (Date.now() - started) / 1000]);
     } catch (e) {
         console.error('AiLog failed: ' + e.message);

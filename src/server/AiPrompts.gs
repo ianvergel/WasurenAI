@@ -1,5 +1,7 @@
 const AI_PROMPTS = {
     extractOffer:
+        'First decide document_readable: true only if you can clearly read the actual words. ' +
+        'If the page is blurry or illegible, set it to false. Never fill in example or placeholder values. ' +
         'Extract details from this signed job offer. Use null for anything missing or unreadable ' +
         'and list that field in needs_review. start_date is YYYY-MM-DD. signature_present means ' +
         'the applicant signature area has a mark; it does not verify authenticity.',
