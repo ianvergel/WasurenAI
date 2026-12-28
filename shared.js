@@ -1,6 +1,7 @@
 window.WASUREN_CONFIG = {
   GOOGLE_CLIENT_ID: "411862982151-iar3ckis7qicjfucc61j938lt8nghoql.apps.googleusercontent.com",
-  ALLOWED_HR_DOMAIN: "", // e.g., "awsys-i.com"
+  ALLOWED_HR_DOMAIN: "awsys-i.com", // e.g., "awsys-i.com"
+  ADMIN_EMAILS: ["krisper.caro@awsys-i.com", "ian.canete@awsys-i.com", "erl.montano@awsys-i.com"],
   APPS_SCRIPT_URL: "",  // Blank uses localStorage demo mode
   STORAGE_KEY: "wasurenai_state_v1"
 };
@@ -34,6 +35,25 @@ function loadState() {
 
 function saveState(state) {
   localStorage.setItem(window.WASUREN_CONFIG.STORAGE_KEY, JSON.stringify(state));
+}
+
+function getAccountRole(email) {
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const admins = (window.WASUREN_CONFIG.ADMIN_EMAILS || []).map(value => String(value).trim().toLowerCase());
+  if (admins.includes(normalizedEmail)) return "admin";
+  const state = loadState();
+  const role = state.accountRoles?.[normalizedEmail];
+  return ["admin", "hr", "user"].includes(role) ? role : "user";
+}
+
+function setAccountRole(email, role) {
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  if (!normalizedEmail || !["admin", "hr", "user"].includes(role)) return false;
+  const state = loadState();
+  state.accountRoles = state.accountRoles || {};
+  state.accountRoles[normalizedEmail] = role;
+  saveState(state);
+  return true;
 }
 
 function parseJwt(token) {

@@ -410,8 +410,9 @@
 
       <div class="panel">
         <h1>HR Sign In</h1>
-        <p>Sign in with your work Google account.</p>
+        <p>Sign in with your @awsys-i.com Google account.</p>
         <div id="g_id_signin"></div>
+        <button type="button" class="demo-user-button" onclick="startDemoUser()">Preview as demo user</button>
         <div id="hr-auth-msg" class="notice hidden"></div>
         <p class="help">Trouble signing in? Ask your HR system admin.</p>
       </div>
@@ -419,6 +420,17 @@
   </section>
 
   <section id="hr-dashboard-view" class="container hidden">
+    <div id="admin-roles-card" class="card hidden" style="margin-bottom:18px;">
+      <h2>Account roles</h2>
+      <p style="color:var(--muted);">Assign admin, HR, or user access to an @awsys-i.com account.</p>
+      <form id="role-form" class="grid-2" style="align-items:end;">
+        <div><label for="role-email">Work email</label><input id="role-email" type="email" required placeholder="name@awsys-i.com" /></div>
+        <div><label for="role-value">Role</label><select id="role-value"><option value="user">User</option><option value="hr">HR</option><option value="admin">Admin</option></select></div>
+        <button class="primary" type="submit">Save role</button>
+      </form>
+      <div id="role-message" class="notice hidden" role="status"></div>
+      <div id="roles-list" style="overflow-x:auto;margin-top:14px;"></div>
+    </div>
     <div class="stats">
       <div class="card">
         <div class="stat-label">Categories</div>
@@ -494,12 +506,13 @@
   <script>
     let state = loadState();
     let hrSession = null;
+    let currentRole = null;
 
     function handleHrCredential(response) {
       const profile = parseJwt(response.credential);
       const email = (profile.email || "").toLowerCase();
       const domain = email.split("@")[1] || "";
-      const allowed = window.WASUREN_CONFIG.ALLOWED_HR_DOMAIN.toLowerCase();
+      const allowed = (window.WASUREN_CONFIG.ALLOWED_HR_DOMAIN || "").toLowerCase();
 
       if (allowed && domain !== allowed) {
         const msg = document.getElementById("hr-auth-msg");
@@ -508,14 +521,26 @@
         return;
       }
 
-      hrSession = { idToken: response.credential, name: profile.name, email, picture: profile.picture };
+      currentRole = getAccountRole(email);
+      hrSession = { idToken: response.credential, name: profile.name, email, picture: profile.picture, role: currentRole };
       document.getElementById("hr-name").textContent = profile.name || "HR User";
       document.getElementById("hr-email").textContent = email;
       document.getElementById("hr-avatar").src = profile.picture || "";
       document.getElementById("hr-header-controls").classList.remove("hidden");
       document.getElementById("hr-login-view").classList.add("hidden");
-      document.getElementById("hr-dashboard-view").classList.remove("hidden");
-      renderHrDashboard();
+      const isHr = currentRole === "hr" || currentRole === "admin";
+      document.getElementById("hr-dashboard-view").classList.toggle("hidden", !isHr);
+      document.getElementById("admin-roles-card").classList.toggle("hidden", currentRole !== "admin");
+      if (isHr) {
+        sessionStorage.removeItem("wasuren_user_session");
+        renderHrDashboard();
+      }
+      else {
+        sessionStorage.setItem("wasuren_user_session", JSON.stringify({
+          name: profile.name || "there", email, role: currentRole
+        }));
+        window.location.assign(new URL("./user.html", window.location.href));
+      }
     }
 
     function hrSignOut() {
@@ -523,7 +548,18 @@
       if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
       document.getElementById("hr-header-controls").classList.add("hidden");
       document.getElementById("hr-dashboard-view").classList.add("hidden");
+      sessionStorage.removeItem("wasuren_user_session");
       document.getElementById("hr-login-view").classList.remove("hidden");
+    }
+
+    function startDemoUser() {
+      sessionStorage.setItem("wasuren_user_session", JSON.stringify({
+        name: "Demo User",
+        email: "demo.user@awsys-i.com",
+        role: "user",
+        demo: true
+      }));
+      window.location.assign(new URL("./user.html", window.location.href));
     }
 
     function renderHrDashboard() {
@@ -560,7 +596,39 @@
         }).join("");
         return `<div class="task-item"><span class="badge">${escapeHtml(t.category)}</span> <strong style="margin-left:8px;">${escapeHtml(t.title)}</strong><p style="color:var(--muted);margin:6px 0;">${escapeHtml(t.description || "")}</p><div style="font-size:0.84rem;"><strong>Uploads:</strong> ${subs ? `<ul>${subs}</ul>` : "None yet"}</div></div>`;
       }).join("");
+
+      if (currentRole === "admin") renderAccountRoles();
     }
+
+    function renderAccountRoles() {
+      state = loadState();
+      const configuredAdmins = window.WASUREN_CONFIG.ADMIN_EMAILS || [];
+      const roles = { ...(state.accountRoles || {}) };
+      configuredAdmins.forEach(email => { roles[String(email).toLowerCase()] = "admin"; });
+      const entries = Object.entries(roles).sort(([a], [b]) => a.localeCompare(b));
+      document.getElementById("roles-list").innerHTML = entries.length
+        ? `<table><thead><tr><th>Account</th><th>Role</th></tr></thead><tbody>${entries.map(([email, role]) => `<tr><td>${escapeHtml(email)}</td><td><span class="badge">${escapeHtml(role)}</span></td></tr>`).join("")}</tbody></table>`
+        : `<p style="color:var(--muted);">No roles have been assigned yet.</p>`;
+    }
+
+    document.getElementById("role-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const email = document.getElementById("role-email").value.trim().toLowerCase();
+      const role = document.getElementById("role-value").value;
+      const allowed = (window.WASUREN_CONFIG.ALLOWED_HR_DOMAIN || "").toLowerCase();
+      const message = document.getElementById("role-message");
+      if (currentRole !== "admin") return;
+      if (allowed && email.split("@")[1] !== allowed) {
+        message.textContent = `Enter an @${allowed} email address.`;
+        message.classList.remove("hidden");
+        return;
+      }
+      setAccountRole(email, role);
+      message.textContent = `Saved ${role} role for ${email}.`;
+      message.classList.remove("hidden");
+      renderAccountRoles();
+      event.target.reset();
+    });
 
     document.getElementById("task-form").addEventListener("submit", async (e) => {
       e.preventDefault();
