@@ -9,12 +9,15 @@ const AI_MOCKS = {
     },
     "ai.draftEmails": {
         emails: [{
-            department_id: "ims", department: "IMS", to: "", subject: "Account request: Juan Dela Cruz",
-            body: "Please create accounts for Juan Dela Cruz, starting 2027-02-01."
+            department_id: "ims", department: "IMS", to: "", subject: "Account request",
+            body: "Please create accounts for Juan Dela Cruz."
         }]
     },
     "ai.checkDocument": { document_type: "Valid ID", readable: true, matches_type: true, matches_name: true, problems: [] },
-    "ai.askBoard": { answer: "Juan Dela Cruz is waiting on a laptop." }
+    "ai.askBoard": { answer: "Juan Dela Cruz is waiting on a laptop." },
+    "ai.draftFollowUp": { subject: "Reminder: laptop", body: "Just a reminder about the laptop." },
+    "ai.welcomeEmail": { to: "", subject: "Welcome, Juan!", body: "Hi Juan, welcome!\n\n- Valid ID" },
+    "ai.missingEmail": { subject: "A few requirements to finish", body: "Hi Juan,\n\n- Valid ID: not yet received" }
 };
 
 async function aiCall(action, payload = {}, idToken = "") {

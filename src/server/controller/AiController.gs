@@ -6,7 +6,10 @@ function aiRoute(body) {
             'ai.buildPlan': buildPlan_,
             'ai.draftEmails': draftEmails_,
             'ai.checkDocument': checkDocument_,
-            'ai.askBoard': askBoard_
+            'ai.askBoard': askBoard_,
+            'ai.draftFollowUp': draftFollowUp_,
+            'ai.welcomeEmail': welcomeEmail_,
+            'ai.missingEmail': missingEmail_
         };
         const handler = handlers[body.action];
         if (!handler) throw new Error('Unknown action: ' + body.action);

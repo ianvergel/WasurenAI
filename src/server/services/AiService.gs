@@ -11,10 +11,12 @@ const facts_ = d => ({
     department: d.department, start_date: d.start_date
 });
 
+const tone_ = (choice, fallback) => TONES.hasOwnProperty(choice) ? TONES[choice] : TONES[fallback];
+const emailSchema_ = () => obj_({ subject: S, body: S });
+const bullets_ = items => items.map(x => '- ' + x).join('\n');
+
 function extractOffer_(body) {
-    return gemini_(
-        AI_PROMPTS.extractOffer,
-        [filePart_(body.file)],
+    return gemini_(AI_PROMPTS.extractOffer, [filePart_(body.file)],
         obj_({
             full_name: SN, position: SN, department: SN, start_date: SN,
             personal_email: SN, signature_present: B, needs_review: list_(S)
@@ -22,9 +24,7 @@ function extractOffer_(body) {
 }
 
 function buildPlan_(body) {
-    return gemini_(
-        AI_PROMPTS.buildPlan,
-        [json_(facts_(body.details))],
+    return gemini_(AI_PROMPTS.buildPlan, [json_(facts_(body.details))],
         obj_({
             tasks: list_(obj_({ title: S, owner: S, days_before_start: { type: 'INTEGER' }, reason: S })),
             equipment: list_(S), study_topics: list_(S)
@@ -32,9 +32,11 @@ function buildPlan_(body) {
 }
 
 function draftEmails_(body) {
-    const wanted = DEPARTMENTS.map(d => ({ id: d.id, name: d.name, need: d.need }));
-    const out = gemini_(
-        AI_PROMPTS.draftEmails,
+    const chosen = body.tones || {};
+    const wanted = DEPARTMENTS.map(d => ({
+        id: d.id, name: d.name, need: d.need, tone: tone_(chosen[d.id], d.tone)
+    }));
+    const out = gemini_(AI_PROMPTS.draftEmails,
         [json_({ new_hire: facts_(body.details), departments: wanted })],
         obj_({ emails: list_(obj_({ department_id: S, subject: S, body: S })) }));
     return {
@@ -47,15 +49,51 @@ function draftEmails_(body) {
 }
 
 function checkDocument_(body) {
-    return gemini_(
-        AI_PROMPTS.checkDocument,
+    return gemini_(AI_PROMPTS.checkDocument,
         [json_({ expected_type: body.expectedType, expected_name: body.expectedName }), filePart_(body.file)],
         obj_({ document_type: S, readable: B, matches_type: B, matches_name: B, problems: list_(S) }));
 }
 
 function askBoard_(body) {
-    return gemini_(
-        AI_PROMPTS.askBoard,
-        [json_({ today: new Date().toISOString().slice(0, 10), board: body.board, question: body.question })],
+    const today = Utilities.formatDate(new Date(), 'Asia/Manila', 'yyyy-MM-dd');
+    return gemini_(AI_PROMPTS.askBoard,
+        [json_({ today: today, board: body.board, question: body.question })],
         obj_({ answer: S }));
+}
+
+function draftFollowUp_(body) {
+    const fallback = Number(body.reminderNumber) > 1 ? 'firm' : 'gentle';
+    return gemini_(AI_PROMPTS.draftFollowUp,
+        [json_({
+            new_hire: body.newHire, task: body.task, department: body.department,
+            due_date: body.dueDate, blocks: body.blocks, tone: tone_(body.tone, fallback)
+        })],
+        emailSchema_());
+}
+
+function welcomeEmail_(body) {
+    const requirements = body.requirements || [];
+    const topics = body.studyTopics || [];
+    if (!requirements.length) throw new Error('Add at least one requirement.');
+    const out = gemini_(AI_PROMPTS.welcomeEmail,
+        [json_({ new_hire: facts_(body.details), tone: tone_(body.tone, 'warm') })],
+        emailSchema_());
+    // Code adds the lists so the AI cannot drop or invent a requirement.
+    let text = out.body + '\n\nPlease prepare these requirements:\n' + bullets_(requirements);
+    if (topics.length) text += '\n\nTopics to review:\n' + bullets_(topics);
+    return { to: body.details.personal_email || '', subject: out.subject, body: text };
+}
+
+function missingEmail_(body) {
+    const items = (body.missing || []).map(name => name + ': not yet received');
+    (body.results || []).forEach(r => {
+        if (r.readable && r.matches_type && r.matches_name) return;
+        const why = (r.problems || []).join('; ') || 'please send a clearer or correct copy';
+        items.push(r.expectedType + ': ' + why);
+    });
+    if (!items.length) throw new Error('Nothing is missing.');
+    const out = gemini_(AI_PROMPTS.missingEmail,
+        [json_({ first_name: body.firstName, tone: tone_(body.tone, 'warm') })],
+        emailSchema_());
+    return { subject: out.subject, body: out.body + '\n\n' + bullets_(items) };
 }
