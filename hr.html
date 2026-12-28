@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WasurenAI — HR Dashboard</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="./shared.js"></script>
+  <style>
+    :root { --bg:#f4f6f9; --card:#fff; --text:#111827; --muted:#6b7280; --border:#e5e7eb; --accent:#2563eb; --ok:#15803d; --warn:#b45309; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); }
+    .hidden { display:none !important; }
+    header { background:var(--card); border-bottom:1px solid var(--border); padding:14px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+    .brand { font-weight:800; font-size:1.15rem; }
+    .brand span { color:var(--accent); }
+    .user-bar { display:flex; align-items:center; gap:12px; }
+    .user-bar img { width:34px; height:34px; border-radius:999px; object-fit:cover; }
+    .container { max-width:1120px; margin:24px auto; padding:0 20px; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px; }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-bottom:18px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:20px; }
+    .login-wrap { min-height:calc(100vh - 70px); display:grid; place-items:center; padding:20px; }
+    .login-card { max-width:420px; width:100%; text-align:center; }
+    label { display:block; font-size:0.84rem; font-weight:600; margin:10px 0 4px; }
+    input, select, textarea { width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-size:0.92rem; }
+    button { border:1px solid var(--border); background:#fff; padding:9px 14px; border-radius:8px; cursor:pointer; font-weight:600; font-size:0.88rem; }
+    button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+    button.ok { background:var(--ok); color:#fff; border-color:var(--ok); }
+    .stat-label { color:var(--muted); font-size:0.82rem; }
+    .stat-value { font-size:1.6rem; font-weight:800; margin-top:4px; }
+    table { width:100%; border-collapse:collapse; font-size:0.88rem; }
+    th, td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.76rem; font-weight:700; background:#eef2ff; color:var(--accent); }
+    .badge.ok { background:#dcfce7; color:var(--ok); }
+    .badge.warn { background:#fef3c7; color:var(--warn); }
+    .task-item { border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:12px; background:#fafafa; }
+    .invite-box { background:#f8fafc; border:1px dashed #cbd5e1; padding:10px; border-radius:8px; font-size:0.84rem; word-break:break-all; margin-top:8px; }
+    .notice { margin-top:10px; padding:10px 12px; border-radius:8px; background:#eff6ff; color:#1e3a8a; font-size:0.86rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Wasuren<span>AI</span> · HR</div>
+    <div id="hr-header-controls" class="user-bar hidden">
+      <img id="hr-avatar" src="" alt="HR Avatar" />
+      <div>
+        <div id="hr-name" style="font-weight:700;font-size:0.9rem;"></div>
+        <div id="hr-email" style="color:var(--muted);font-size:0.78rem;"></div>
+      </div>
+      <button onclick="hrSignOut()">Sign out</button>
+    </div>
+  </header>
+
+  <section id="hr-login-view" class="login-wrap">
+    <div class="card login-card">
+      <h1>HR Sign In</h1>
+      <p style="color:var(--muted);">Sign in with your work Google account.</p>
+      <div style="display:flex;justify-content:center;margin-top:16px;">
+        <div id="g_id_signin"></div>
+      </div>
+      <div id="hr-auth-msg" class="notice hidden"></div>
+    </div>
+  </section>
+
+  <section id="hr-dashboard-view" class="container hidden">
+    <div class="stats">
+      <div class="card"><div class="stat-label">Categories</div><div id="stat-cats" class="stat-value">0</div></div>
+      <div class="card"><div class="stat-label">Tasks</div><div id="stat-tasks" class="stat-value">0</div></div>
+      <div class="card"><div class="stat-label">Applicants</div><div id="stat-apps" class="stat-value">0</div></div>
+      <div class="card"><div class="stat-label">Confirmed Offers</div><div id="stat-confirmed" class="stat-value">0</div></div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:18px;">
+      <div class="card">
+        <h2>Create Task & Category</h2>
+        <form id="task-form">
+          <label>Category Name</label>
+          <input id="cat-name" list="cat-suggestions" required />
+          <datalist id="cat-suggestions"></datalist>
+          <label>Task Title</label>
+          <input id="task-title" required />
+          <label>Requirements / Instructions</label>
+          <textarea id="task-desc" rows="2"></textarea>
+          <button class="primary" type="submit" style="margin-top:12px;">Save Task</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Invite Applicant & Assign Category</h2>
+        <form id="invite-form">
+          <label>Reference / Label (optional)</label>
+          <input id="invite-label" />
+          <label>Assigned Category</label>
+          <select id="invite-cat" required></select>
+          <button class="primary" type="submit" style="margin-top:12px;">Generate Applicant Link</button>
+        </form>
+        <div id="latest-invite" class="invite-box hidden"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:18px;">
+      <h2>Applicants & Job Offers</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr><th>Applicant</th><th>Personal Email</th><th>Category</th><th>Job Offer</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody id="applicants-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Category Tasks & Applicant Uploads</h2>
+      <div id="hr-tasks-list"></div>
+    </div>
+  </section>
+
+  <script>
+    let state = loadState();
+    let hrSession = null;
+
+    function handleHrCredential(response) {
+      const profile = parseJwt(response.credential);
+      const email = (profile.email || "").toLowerCase();
+      const domain = email.split("@")[1] || "";
+      const allowed = window.WASUREN_CONFIG.ALLOWED_HR_DOMAIN.toLowerCase();
+
+      if (allowed && domain !== allowed) {
+        const msg = document.getElementById("hr-auth-msg");
+        msg.textContent = `Access restricted to @${allowed} accounts.`;
+        msg.classList.remove("hidden");
+        return;
+      }
+
+      hrSession = { idToken: response.credential, name: profile.name, email, picture: profile.picture };
+      document.getElementById("hr-name").textContent = profile.name || "HR User";
+      document.getElementById("hr-email").textContent = email;
+      document.getElementById("hr-avatar").src = profile.picture || "";
+      document.getElementById("hr-header-controls").classList.remove("hidden");
+      document.getElementById("hr-login-view").classList.add("hidden");
+      document.getElementById("hr-dashboard-view").classList.remove("hidden");
+      renderHrDashboard();
+    }
+
+    function hrSignOut() {
+      hrSession = null;
+      if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
+      document.getElementById("hr-header-controls").classList.add("hidden");
+      document.getElementById("hr-dashboard-view").classList.add("hidden");
+      document.getElementById("hr-login-view").classList.remove("hidden");
+    }
+
+    function renderHrDashboard() {
+      state = loadState();
+      const apps = Object.values(state.applicants);
+      document.getElementById("stat-cats").textContent = state.categories.length;
+      document.getElementById("stat-tasks").textContent = state.tasks.length;
+      document.getElementById("stat-apps").textContent = apps.length;
+      document.getElementById("stat-confirmed").textContent = apps.filter(a => a.offerConfirmed).length;
+
+      document.getElementById("cat-suggestions").innerHTML =
+        state.categories.map(c => `<option value="${escapeHtml(c)}"></option>`).join("");
+      document.getElementById("invite-cat").innerHTML =
+        state.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+
+      document.getElementById("applicants-tbody").innerHTML = apps.length ? apps.map(app => {
+        const fullName = [app.firstName, app.middleName, app.lastName].filter(Boolean).join(" ");
+        const offerLink = app.jobOffer?.dataUrl
+          ? `<a href="${app.jobOffer.dataUrl}" download="${escapeHtml(app.jobOffer.name)}">${escapeHtml(app.jobOffer.name)}</a>`
+          : "Pending";
+        const badge = app.offerConfirmed
+          ? `<span class="badge ok">Confirmed</span>`
+          : `<span class="badge warn">Pending</span>`;
+        const action = app.offerConfirmed
+          ? `<span style="color:var(--muted);font-size:0.8rem;">Unlocked</span>`
+          : `<button class="ok" onclick="confirmOffer('${app.inviteId}')">Confirm Offer</button>`;
+        return `<tr><td><strong>${escapeHtml(fullName)}</strong></td><td>${escapeHtml(app.personalEmail)}</td><td><span class="badge">${escapeHtml(app.category)}</span></td><td>${offerLink}</td><td>${badge}</td><td>${action}</td></tr>`;
+      }).join("") : `<tr><td colspan="6" style="color:var(--muted);">No applicants yet.</td></tr>`;
+
+      document.getElementById("hr-tasks-list").innerHTML = state.tasks.map(t => {
+        const subs = apps.filter(a => a.category === t.category && a.submissions?.[t.id]).map(a => {
+          const sub = a.submissions[t.id];
+          return `<li>${escapeHtml(a.firstName)} ${escapeHtml(a.lastName)}: <a href="${sub.dataUrl}" download="${escapeHtml(sub.name)}">${escapeHtml(sub.name)}</a></li>`;
+        }).join("");
+        return `<div class="task-item"><span class="badge">${escapeHtml(t.category)}</span> <strong style="margin-left:8px;">${escapeHtml(t.title)}</strong><p style="color:var(--muted);margin:6px 0;">${escapeHtml(t.description || "")}</p><div style="font-size:0.84rem;"><strong>Uploads:</strong> ${subs ? `<ul>${subs}</ul>` : "None yet"}</div></div>`;
+      }).join("");
+    }
+
+    document.getElementById("task-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const category = document.getElementById("cat-name").value.trim();
+      const title = document.getElementById("task-title").value.trim();
+      const description = document.getElementById("task-desc").value.trim();
+      if (!state.categories.includes(category)) state.categories.push(category);
+      const task = { id: "t-" + Date.now(), category, title, description };
+      state.tasks.push(task);
+      saveState(state);
+      await apiCall("createTask", { task }, hrSession?.idToken);
+      e.target.reset();
+      renderHrDashboard();
+    });
+
+    document.getElementById("invite-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const label = document.getElementById("invite-label").value.trim();
+      const category = document.getElementById("invite-cat").value;
+      const id = "inv-" + Math.random().toString(36).slice(2, 9);
+      state.invites[id] = { id, label, category };
+      saveState(state);
+      await apiCall("createInvite", { invite: state.invites[id] }, hrSession?.idToken);
+
+      const base = new URL("./applicant.html", window.location.href);
+      base.searchParams.set("invite", id);
+      const box = document.getElementById("latest-invite");
+      box.classList.remove("hidden");
+      box.innerHTML = `<strong>Applicant Link (${escapeHtml(category)}):</strong><br>${escapeHtml(base.toString())}`;
+      renderHrDashboard();
+    });
+
+    window.confirmOffer = async function (inviteId) {
+      if (!state.applicants[inviteId]) return;
+      state.applicants[inviteId].offerConfirmed = true;
+      saveState(state);
+      await apiCall("confirmOffer", { inviteId }, hrSession?.idToken);
+      renderHrDashboard();
+    };
+
+    window.onload = () => {
+      google.accounts.id.initialize({
+        client_id: window.WASUREN_CONFIG.GOOGLE_CLIENT_ID,
+        callback: handleHrCredential
+      });
+      google.accounts.id.renderButton(
+        document.getElementById("g_id_signin"),
+        { theme: "outline", size: "large", width: 280 }
+      );
+    };
+  </script>
+</body>
+</html>
