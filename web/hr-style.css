@@ -876,3 +876,29 @@ dialog .actions {
 .menu>div button:hover {
     background: #F4F7FA;
 }
+
+.filters #task-search {
+    width: 200px;
+    margin-left: auto;
+    align-self: flex-end;
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: #fff;
+    font-size: .82rem;
+}
+
+.pager {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 20px;
+}
+
+.pager button {
+    min-width: 36px;
+}
+
+.pager button:disabled {
+    opacity: .4;
+    cursor: default;
+}

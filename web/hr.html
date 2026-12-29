@@ -29,7 +29,7 @@
           <g transform="rotate(8 210 80)">
             <rect x="165" y="35" width="95" height="100" rx="10" fill="#00AEEF" />
             <circle cx="212" cy="78" r="24" fill="#fff" />
-            <path d="M201 78l8 8 15-16" fill="none" stroke="#00AEEF" stroke-width="6" stroke-linecap="round"
+            <path d="M201 78l8 8 15-16" fill="none" stroke="#15803d" stroke-width="6" stroke-linecap="round"
               stroke-linejoin="round" />
             <path d="M188 118h48" stroke="#fff" stroke-width="7" stroke-linecap="round" />
           </g>
@@ -179,8 +179,10 @@
               <option value="active">Active</option>
               <option value="done">Finished</option>
             </select></label>
+          <input id="task-search" type="search" placeholder="Search tasks…" aria-label="Search tasks" />
         </div>
         <div id="hr-tasks-list"></div>
+        <nav id="task-pager" class="pager" aria-label="Task pages"></nav>
       </div>
 
       <div id="page-files" class="page hidden">
@@ -258,6 +260,7 @@
     let currentRole = null;
     let taskEmails = [];
     let pendingRemove = null;
+    let taskPage = 1;
     const validEmail = v => /^[^\s@,;?&]+@[^\s@,;?&]+\.[^\s@,;?&]+$/.test(v);
     let calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     const $ = id => document.getElementById(id);
@@ -404,11 +407,18 @@
         const btn = (act, label, cls) => `<button type="button" class="${cls}" data-act="${act}" data-id="${escapeHtml(t.id)}">${label}</button>`;
         return `<div class="card task-card"><details class="menu"><summary aria-label="Task options">&#9776;</summary><div>${t.done ? btn("done", "Reopen", "") : btn("notify", "Notify", "") + btn("done", "Done", "")}${btn("remove", "Remove", "danger")}</div></details><span class="badge">${escapeHtml(who || "Everyone")}</span><h2>${escapeHtml(t.title)}</h2><p>${escapeHtml(t.description || "")}</p><p class="emails">${escapeHtml((t.emails || []).join(", ") || "No email recipients")}</p><span class="badge ${people.length && subs.length === people.length ? "ok" : "warn"}">${subs.length} of ${people.length} uploaded</span><ul class="members">${subs.join("") || "<li>No uploads yet.</li>"}</ul></div>`;
       };
+      const term = $("task-search").value.trim().toLowerCase();
+      const found = state.tasks.filter(t => !!t.done === finished && (!dept || t.category === dept) && (!emp || empOf(t) === emp)
+        && (!term || [t.title, t.description, t.category, empOf(t), ...(t.emails || [])].join(" ").toLowerCase().includes(term)))
+        .sort((a, b) => a.category.localeCompare(b.category));
+      const pages = Math.max(1, Math.ceil(found.length / 6));
+      taskPage = Math.min(taskPage, pages);
       const groups = {};
-      state.tasks.filter(t => !!t.done === finished && (!dept || t.category === dept) && (!emp || empOf(t) === emp))
-        .forEach(t => (groups[t.category] ||= []).push(t));
+      found.slice((taskPage - 1) * 6, taskPage * 6).forEach(t => (groups[t.category] ||= []).push(t));
+      const pageBtn = (n, label, off) => `<button type="button" data-goto="${n}" class="${n === taskPage && label === n ? "primary" : ""}" ${off ? "disabled" : ""}>${label}</button>`;
+      $("task-pager").innerHTML = pages > 1 ? pageBtn(taskPage - 1, "‹", taskPage === 1) + Array.from({ length: pages }, (_, i) => pageBtn(i + 1, i + 1)).join("") + pageBtn(taskPage + 1, "›", taskPage === pages) : "";
       $("hr-tasks-list").innerHTML = Object.keys(groups).sort((a, b) => a.localeCompare(b)).map(name =>
-        `<section><h3>${escapeHtml(name)} (${groups[name].length})</h3><div class="task-grid">${groups[name].map(card).join("")}</div></section>`
+        `<section><h3>${escapeHtml(name)} (${found.filter(t => t.category === name).length})</h3><div class="task-grid">${groups[name].map(card).join("")}</div></section>`
       ).join("") || `<div class="card empty">No ${finished ? "finished" : "active"} tasks here.</div>`;
     }
 
@@ -452,7 +462,13 @@
       renderHrDashboard();
       $("task-title").focus();
     };
-    ["filter-dept", "filter-emp", "filter-status"].forEach(id => $(id).onchange = renderHrDashboard);
+    ["filter-dept", "filter-emp", "filter-status"].forEach(id => $(id).onchange = () => { taskPage = 1; renderHrDashboard(); });
+    $("task-search").oninput = () => { taskPage = 1; renderHrDashboard(); };
+    $("task-pager").onclick = (e) => {
+      if (!e.target.dataset.goto) return;
+      taskPage = Number(e.target.dataset.goto);
+      renderHrDashboard();
+    };
 
     function renderEmailChips() {
       $("email-chips").innerHTML = taskEmails.map((m, i) => `<button type="button" class="chip" data-i="${i}" aria-label="Remove ${escapeHtml(m)}">${escapeHtml(m)} ×</button>`).join("");
