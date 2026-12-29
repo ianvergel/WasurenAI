@@ -16,11 +16,19 @@ const emailSchema_ = () => obj_({ subject: S, body: S });
 const bullets_ = items => items.map(x => '- ' + x).join('\n');
 
 function extractOffer_(body) {
-    return gemini_(AI_PROMPTS.extractOffer, [filePart_(body.file)],
+    const data = gemini_(AI_PROMPTS.extractOffer, [filePart_(body.file)],
         obj_({
+            document_readable: B,
             full_name: SN, position: SN, department: SN, start_date: SN,
             personal_email: SN, signature_present: B, needs_review: list_(S)
         }));
+    if (!data.document_readable) {
+        const fields = ['full_name', 'position', 'department', 'start_date', 'personal_email'];
+        fields.forEach(f => data[f] = null);
+        data.signature_present = false;
+        data.needs_review = fields.concat('signature_present');
+    }
+    return data;
 }
 
 function buildPlan_(body) {
@@ -96,4 +104,12 @@ function missingEmail_(body) {
         [json_({ first_name: body.firstName, tone: tone_(body.tone, 'warm') })],
         emailSchema_());
     return { subject: out.subject, body: out.body + '\n\n' + bullets_(items) };
+}
+
+function saveOffer_(body) {
+    const part = filePart_(body.file).inline_data;
+    const folderId = PropertiesService.getScriptProperties().getProperty('OFFER_FOLDER_ID');
+    const blob = Utilities.newBlob(Utilities.base64Decode(part.data), part.mime_type, body.file.name);
+    const saved = DriveApp.getFolderById(folderId).createFile(blob);
+    return { id: saved.getId(), url: saved.getUrl() };
 }

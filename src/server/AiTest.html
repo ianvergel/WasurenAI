@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+
+<body style="font-family:sans-serif;max-width:720px;margin:auto">
+    <h2>AI test page</h2>
+    <select id="action"></select><br><br>
+    <textarea id="input" rows="10" style="width:100%"></textarea>
+    <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg">
+    <button id="run">Run</button>
+    <pre id="out" style="white-space:pre-wrap"></pre>
+    <script>
+        const details = { full_name: "Juan Dela Cruz", position: "Junior Developer", department: "Development", start_date: "2027-02-01" };
+        const samples = {
+            "ai.extractOffer": {},
+            "ai.checkDocument": { expectedType: "Sample Company ID", expectedName: "Maria Santos" },
+            "ai.buildPlan": { details },
+            "ai.draftEmails": { details },
+            "ai.welcomeEmail": { details, requirements: ["Valid ID", "NBI Clearance"] },
+            "ai.missingEmail": { firstName: "Juan", missing: ["NBI Clearance"] },
+            "ai.draftFollowUp": { newHire: "Juan Dela Cruz", task: "Prepare a laptop", department: "Inventory", dueDate: "2027-01-28", reminderNumber: 2 },
+            "ai.askBoard": { question: "Who is not ready?", board: [{ name: "Juan Dela Cruz", laptop: "pending" }] }
+        };
+        const $ = id => document.getElementById(id);
+        $("action").innerHTML = Object.keys(samples).map(a => "<option>" + a + "</option>").join("");
+        const fill = () => { $("input").value = JSON.stringify(samples[$("action").value], null, 2); $("file").value = ""; };
+        $("action").onchange = fill;
+        fill();
+
+        function send(body) {
+            const start = Date.now();
+            google.script.run
+                .withSuccessHandler(data => $("out").textContent = JSON.stringify(data, null, 2) + "\n\n" + (Date.now() - start) / 1000 + " s")
+                .withFailureHandler(err => $("out").textContent = "Error: " + err.message)
+                .aiFromPage(body);
+        }
+
+        $("run").onclick = () => {
+            $("out").textContent = "Running...";
+            let body;
+            try { body = JSON.parse($("input").value); } catch (e) { $("out").textContent = "Invalid JSON"; return; }
+            body.action = $("action").value;
+            const file = $("file").files[0];
+            if (!file) return send(body);
+            const reader = new FileReader();
+            reader.onload = () => { body.file = { name: file.name, dataUrl: reader.result }; send(body); };
+            reader.readAsDataURL(file);
+        };
+    </script>
+</body>
+
+</html>

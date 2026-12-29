@@ -6,3 +6,7 @@ function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify(result))
         .setMimeType(ContentService.MimeType.JSON);
 }
+
+function doGet() {
+    return HtmlService.createHtmlOutputFromFile('server/AiTest').setTitle('WasurenAI AI test');
+}
