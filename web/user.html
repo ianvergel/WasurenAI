@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WasurenAI — My Account</title>
+  <link rel="stylesheet" href="./hr-style.css" />
+  <link rel="stylesheet" href="./user-style.css" />
+  <script src="./shared.js"></script>
+</head>
+
+<body>
+  <div class="app">
+    <aside>
+      <div class="brand">Wasuren<span>AI</span></div>
+      <div class="side">
+        <button type="button" class="pill" data-go="chat">Ask a question</button>
+        <nav>
+          <button type="button" class="active" data-page="home"><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 12l9-9 9 9M5 10v10h14V10" />
+            </svg>Home</button>
+          <button type="button" data-page="guides"><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 4h7v16H4zM13 4h7v16h-7z" />
+            </svg>Benefits Guides</button>
+          <button type="button" data-page="onboarding"><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 11l3 3 9-9M20 12v8H4V4h11" />
+            </svg>Onboarding</button>
+          <button type="button" data-page="chat"><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 4h16v12H9l-5 4z" />
+            </svg>Assistant</button>
+        </nav>
+        <button type="button" class="signout" onclick="signOut()"><svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 4H4v16h5M16 8l4 4-4 4M20 12H9" />
+          </svg>Sign out</button>
+      </div>
+    </aside>
+
+    <main>
+      <div class="top">
+        <h1 id="page-title">Home</h1>
+        <div class="user-bar">
+          <span id="demo-session" class="badge warn hidden">Demo session</span>
+          <div>
+            <strong id="account-name"></strong>
+            <div id="account-email" style="font-size:.78rem;"></div>
+          </div>
+          <div id="account-avatar" class="avatar" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <section id="page-home" class="page">
+        <div class="banner intro">
+          <h2 id="hello">Welcome!</h2>
+          <p>WasurenAI is your starting point as a new hire. Read up on your benefits, get ready for your first week and
+            ask questions in one place.</p>
+          <button type="button" data-go="onboarding">Start onboarding →</button>
+        </div>
+        <h2>How to get started</h2>
+        <ol class="steps">
+          <li class="card"><strong>Read the onboarding resources</strong>
+            <p>Learn about the company, its policies and your tools.</p>
+          </li>
+          <li class="card"><strong>Check your benefits</strong>
+            <p>See what each program covers and what you need to prepare.</p>
+          </li>
+          <li class="card"><strong>Ask when unsure</strong>
+            <p>Try the assistant, or contact your HR administrator.</p>
+          </li>
+        </ol>
+        <h2>Explore</h2>
+        <div class="task-grid">
+          <button type="button" class="tile" data-go="guides"><strong>Benefits Guides →</strong><span>PhilHealth, SSS,
+              Pag-IBIG and company coverage</span></button>
+          <button type="button" class="tile" data-go="onboarding"><strong>Onboarding →</strong><span>Your first week
+              reading list</span></button>
+          <button type="button" class="tile" data-go="chat"><strong>Assistant →</strong><span>Ask a question about the
+              company</span></button>
+        </div>
+      </section>
+
+      <section id="page-guides" class="page hidden">
+        <p class="lead">Select a benefit to see its policy and requirements.</p>
+        <div class="split">
+          <div class="list">
+            <div class="chips" id="guide-filter">
+              <button type="button" class="chip on" data-filter="">All</button>
+              <button type="button" class="chip" data-filter="Government">Government</button>
+              <button type="button" class="chip" data-filter="Company">Company</button>
+            </div>
+            <details class="card guide" data-type="Government">
+              <summary>PhilHealth<span class="badge">Government</span></summary>
+              <p>Policy information and requirements will be shared here by HR.</p><button type="button"
+                data-ask="What do I need for PhilHealth?">Ask the assistant about this</button>
+            </details>
+            <details class="card guide" data-type="Government">
+              <summary>SSS<span class="badge">Government</span></summary>
+              <p>Policy information and requirements will be shared here by HR.</p><button type="button"
+                data-ask="What do I need for SSS?">Ask the assistant about this</button>
+            </details>
+            <details class="card guide" data-type="Government">
+              <summary>Pag-IBIG<span class="badge">Government</span></summary>
+              <p>Policy information and requirements will be shared here by HR.</p><button type="button"
+                data-ask="What do I need for Pag-IBIG?">Ask the assistant about this</button>
+            </details>
+            <details class="card guide" data-type="Company">
+              <summary>Company insurance<span class="badge">Company</span></summary>
+              <p>Coverage policy and requirements will be shared here by HR.</p><button type="button"
+                data-ask="What do I need for Company insurance?">Ask the assistant about this</button>
+            </details>
+            <details class="card guide" data-type="Company">
+              <summary>Medicard<span class="badge">Company</span></summary>
+              <p>Plan information and requirements will be shared here by HR.</p><button type="button"
+                data-ask="What do I need for Medicard?">Ask the assistant about this</button>
+            </details>
+          </div>
+          <div class="card">
+            <h2>Need help?</h2>
+            <p>Your HR administrator can confirm which documents to submit and by when.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-onboarding" class="page hidden">
+        <p class="lead">Work through the list and tick off what you’ve read.</p>
+        <div class="banner progress-card">
+          <div class="progress-head">
+            <div>
+              <h2>Your progress</h2>
+              <p id="progress-text" role="status"></p>
+            </div>
+            <strong id="progress-percent"></strong>
+          </div>
+          <div id="progress-bar" class="segments" aria-hidden="true"></div>
+          <small>Your ticks are saved on this device only.</small>
+        </div>
+        <div id="resource-list" class="resource-grid"></div>
+      </section>
+
+      <section id="page-chat" class="page hidden">
+        <p class="lead">The AI connection is being prepared.</p>
+        <div class="split">
+          <div class="card">
+            <div id="chat-feed" aria-live="polite">
+              <div class="chat-message">Hello! Ask me a question about the company. If you need help now, contact your
+                HR administrator.</div>
+            </div>
+            <form id="chat-form">
+              <input id="chat-input" maxlength="500" autocomplete="off" aria-label="Your company question"
+                placeholder="Ask a company question…" required />
+              <button type="submit" class="primary">Send</button>
+            </form>
+          </div>
+          <div class="card">
+            <h2>Suggested questions</h2>
+            <div class="list">
+              <button type="button" data-ask="What are my benefits?">What are my benefits?</button>
+              <button type="button" data-ask="What do I need for SSS?">What do I need for SSS?</button>
+              <button type="button" data-ask="What happens in my first week?">What happens in my first week?</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    let accountSession = null;
+    try { accountSession = JSON.parse(sessionStorage.getItem("wasuren_user_session") || "null"); } catch { }
+    if (!accountSession || accountSession.role !== "user") {
+      window.location.replace("./hr.html");
+    } else {
+      const name = accountSession.name || "there";
+      $("account-name").textContent = name;
+      $("account-email").textContent = accountSession.email || "";
+      $("account-avatar").textContent = name.charAt(0).toUpperCase();
+      $("hello").textContent = `Welcome, ${name}!`;
+      if (accountSession.demo) $("demo-session").classList.remove("hidden");
+    }
+
+    const onboardingResources = [
+      { title: "Getting started", description: "Company introduction and first week information." },
+      { title: "Developer group policies", description: "Shared engineering practices, team expectations, and group policies." },
+      { title: "Tools and workspace guide", description: "Guidance for company tools, accounts, and workspaces." },
+      { title: "Security and acceptable use", description: "Company guidance for handling accounts, devices, and information." }
+    ];
+    const readKey = "wasuren_read_" + (accountSession?.email || "");
+    let read = [];
+    try { read = JSON.parse(localStorage.getItem(readKey) || "[]"); } catch { }
+    function showProgress() {
+      const done = onboardingResources.filter(r => read.includes(r.title)).length, total = onboardingResources.length;
+      $("progress-text").textContent = done === total ? "All done. You’ve read everything." : `${done} of ${total} read`;
+      $("progress-percent").textContent = `${Math.round(done / total * 100)}%`;
+      $("progress-bar").innerHTML = onboardingResources.map(r => `<span class="${read.includes(r.title) ? "done" : ""}"></span>`).join("");
+    }
+    $("resource-list").innerHTML = onboardingResources.map((r, i) =>
+      `<article class="card"><strong>${i + 1}. ${escapeHtml(r.title)}</strong><p>${escapeHtml(r.description)}</p><p><span class="badge">Resource link to be added</span></p><label class="check"><input type="checkbox" data-read="${escapeHtml(r.title)}" ${read.includes(r.title) ? "checked" : ""}> I’ve read this</label></article>`
+    ).join("");
+    $("resource-list").onchange = (e) => {
+      read = [...document.querySelectorAll("[data-read]:checked")].map(box => box.dataset.read);
+      try { localStorage.setItem(readKey, JSON.stringify(read)); } catch { }
+      showProgress();
+    };
+    showProgress();
+
+    function showPage(page) {
+      document.querySelectorAll(".page").forEach(p => p.classList.toggle("hidden", p.id !== "page-" + page));
+      document.querySelectorAll("aside nav button").forEach(b => {
+        b.classList.toggle("active", b.dataset.page === page);
+        if (b.dataset.page === page) $("page-title").textContent = b.textContent.trim();
+      });
+    }
+    document.querySelectorAll("[data-page], [data-go]").forEach(b => b.onclick = () => showPage(b.dataset.page || b.dataset.go));
+
+    function signOut() {
+      sessionStorage.removeItem("wasuren_user_session");
+      window.location.assign("./hr.html");
+    }
+
+    function addChatMessage(text, sender) {
+      const message = document.createElement("div");
+      message.className = `chat-message ${sender}`;
+      message.textContent = text;
+      $("chat-feed").appendChild(message);
+      $("chat-feed").scrollTop = $("chat-feed").scrollHeight;
+    }
+
+    async function getCompanyAssistantReply(question) {
+      // Member 3: connect this function to the company knowledge AI service.
+      return "The company assistant AI connection is not active yet. Please contact your HR administrator for this information.";
+    }
+
+    document.querySelectorAll("[data-ask]").forEach(button => button.onclick = () => {
+      showPage("chat");
+      $("chat-input").value = button.dataset.ask;
+      $("chat-form").requestSubmit();
+    });
+    $("guide-filter").onclick = (e) => {
+      const type = e.target.dataset.filter;
+      if (type === undefined) return;
+      document.querySelectorAll("#guide-filter .chip").forEach(c => c.classList.toggle("on", c === e.target));
+      document.querySelectorAll(".guide").forEach(g => g.classList.toggle("hidden", type !== "" && g.dataset.type !== type));
+    };
+    $("chat-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const question = $("chat-input").value.trim();
+      if (!question) return;
+      addChatMessage(question, "user");
+      $("chat-input").value = "";
+      addChatMessage(await getCompanyAssistantReply(question), "bot");
+    });
+  </script>
+</body>
+
+</html>
