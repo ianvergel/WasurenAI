@@ -70,12 +70,18 @@
           <button data-page="uploads"><svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 6h6l2 2h10v11H3z" />
             </svg>Tasks &amp; Uploads</button>
+          <button data-page="user-progress"><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 5h16M4 12h16M4 19h16M8 3v4M15 10v4M11 17v4" />
+            </svg>User Progress</button>
           <button data-page="files"><svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />
             </svg>Upload Files</button>
           <button data-page="roles" id="nav-roles" class="hidden"><svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4" />
             </svg>Roles &amp; Access</button>
+          <button data-page="departments" id="nav-departments" class="hidden"><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 21V5l8-3 8 3v16M2 21h20M8 8h2m4 0h2M8 12h2m4 0h2M10 21v-5h4v5" />
+            </svg>Departments</button>
         </nav>
         <button type="button" class="signout" onclick="hrSignOut()"><svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M9 4H4v16h5M16 8l4 4-4 4M20 12H9" />
@@ -146,7 +152,7 @@
         <div class="split">
           <form id="task-form" class="card">
             <label for="cat-name">1. Department</label>
-            <input id="cat-name" list="cat-suggestions" placeholder="Type a new one or pick below" required />
+            <input id="cat-name" list="cat-suggestions" placeholder="Choose a department or type a new one" required />
             <datalist id="cat-suggestions"></datalist>
             <div id="cat-chips" class="chips"></div>
             <label for="task-employee">2. Employee (optional)</label>
@@ -156,6 +162,10 @@
             <div class="email-row"><input id="task-email" type="text" inputmode="email"
                 placeholder="name@example.com" /><button type="button" id="add-email">Add</button></div>
             <div id="email-chips" class="chips"></div>
+            <label for="task-user-email">Assign to user account (required for My Tasks)</label>
+            <input id="task-user-email" type="email" list="task-user-email-list" placeholder="Choose a department member or type an email" />
+            <small>Select an email here for the task to appear in that user’s My Tasks page.</small>
+            <datalist id="task-user-email-list"></datalist>
             <label for="task-title">4. Task title</label>
             <input id="task-title" placeholder="e.g. Submit a valid ID" required />
             <label for="task-desc">5. Instructions (optional)</label>
@@ -183,6 +193,20 @@
         </div>
         <div id="hr-tasks-list"></div>
         <nav id="task-pager" class="pager" aria-label="Task pages"></nav>
+      </div>
+
+      <div id="page-user-progress" class="page hidden">
+        <p class="lead">Track tasks assigned to user accounts. A check appears when the user marks a task done in their account.</p>
+        <div class="card filters progress-filters">
+          <label>Department<select id="progress-filter-department"><option value="">All departments</option></select></label>
+          <label>User<select id="progress-filter-user"><option value="">All users</option></select></label>
+          <label>Task<input id="progress-filter-task" type="search" placeholder="Search task title" /></label>
+          <label>Status<select id="progress-filter-status"><option value="">All statuses</option><option value="pending">Pending</option><option value="done">Done</option></select></label>
+          <button type="button" id="load-progress-samples">Show demo data</button>
+        </div>
+        <div class="card" style="overflow-x:auto;">
+          <div id="user-progress-table"></div>
+        </div>
       </div>
 
       <div id="page-files" class="page hidden">
@@ -229,6 +253,29 @@
         </div>
       </div>
 
+      <div id="page-departments" class="page hidden">
+        <p class="lead">Create departments and assign user accounts to them.</p>
+        <div class="split">
+          <form id="department-form" class="card">
+            <label for="department-name">Department name</label>
+            <input id="department-name" required placeholder="e.g. Engineering" />
+            <label for="department-user-search">Search and select users</label>
+            <input id="department-user-search" type="search" placeholder="Search user email" autocomplete="off" />
+            <div id="department-user-picker" class="department-user-picker"></div>
+            <div id="department-user-chips" class="chips"></div>
+            <button type="submit" class="primary wide">Save department</button>
+            <p id="department-msg" class="msg" role="status"></p>
+          </form>
+          <div class="card">
+            <h2>Departments and members</h2>
+            <p><a id="portal-db-link" class="hidden" target="_blank" rel="noopener">Open spreadsheet database</a></p>
+            <div id="department-list"></div>
+            <h2>Users not assigned to a department</h2>
+            <ul id="unassigned-user-list" class="members"></ul>
+          </div>
+        </div>
+      </div>
+
       <dialog id="notify-dialog">
         <form id="notify-form">
           <h2>Notify employees</h2>
@@ -259,6 +306,9 @@
     let hrSession = null;
     let currentRole = null;
     let taskEmails = [];
+    let departmentUsers = [];
+    let showDemoProgressSamples = false;
+    let portalConnected = false;
     let pendingRemove = null;
     let taskPage = 1;
     const validEmail = v => /^[^\s@,;?&]+@[^\s@,;?&]+\.[^\s@,;?&]+$/.test(v);
@@ -288,10 +338,38 @@
       });
       if (name === "create") $("page-title").textContent = "New Task";
       renderHrDashboard();
+      if (name === "user-progress" && portalConnected) {
+        refreshPortalManagerData().then(renderHrDashboard).catch(error => {
+          $("user-progress-table").innerHTML = '<p class="msg">' + escapeHtml(error.message) + '</p>';
+        });
+      }
     }
     document.querySelectorAll("aside nav button").forEach(b => b.onclick = () => showPage(b.dataset.page));
 
-    function handleHrCredential(response) {
+    function applyPortalManagerData(data) {
+      state = loadState();
+      state.accountRoles = data.roles || {};
+      state.departments = data.departments || [];
+      const localTasks = (state.userTasks || []).filter(task => task.localOnly);
+      const remoteTasks = data.userTasks || [];
+      state.userTasks = [...remoteTasks, ...localTasks.filter(task => !remoteTasks.some(remote => remote.id === task.id))];
+      state.categories = [...new Set([...(state.categories || []), ...state.departments.map(item => item.name)])];
+      saveState(state);
+      const link = $("portal-db-link");
+      if (data.spreadsheetUrl) {
+        link.href = data.spreadsheetUrl;
+        link.classList.remove("hidden");
+      }
+    }
+
+    async function refreshPortalManagerData() {
+      if (!portalConnected) return;
+      const result = await apiCall("portal.manager.data", {}, hrSession?.idToken || "");
+      if (!result.ok) throw new Error(result.error || "Could not load the spreadsheet data.");
+      applyPortalManagerData(result.data);
+    }
+
+    async function handleHrCredential(response) {
       const profile = parseJwt(response.credential);
       const email = (profile.email || "").toLowerCase();
       const domain = email.split("@")[1] || "";
@@ -303,9 +381,24 @@
         return;
       }
       currentRole = getAccountRole(email);
+      portalConnected = false;
+      if (window.WASUREN_CONFIG.PORTAL_API_URL) {
+        try {
+          const result = await apiCall("portal.bootstrap", {}, response.credential);
+          if (result.ok) {
+            currentRole = result.data.role;
+            portalConnected = true;
+            if (result.data.manager) applyPortalManagerData(result.data.manager);
+          } else {
+            console.warn("Portal bootstrap failed; continuing with the local account role.", result.error);
+          }
+        } catch (error) {
+          console.warn("Portal service unavailable; continuing with the local account role.", error);
+        }
+      }
       hrSession = { idToken: response.credential, name: profile.name, email, picture: profile.picture, role: currentRole };
       if (currentRole !== "hr" && currentRole !== "admin") {
-        sessionStorage.setItem("wasuren_user_session", JSON.stringify({ name: profile.name || "there", email, role: currentRole }));
+        sessionStorage.setItem("wasuren_user_session", JSON.stringify({ name: profile.name || "there", email, role: currentRole, idToken: response.credential }));
         window.location.assign(new URL("./user.html", window.location.href));
         return;
       }
@@ -315,6 +408,7 @@
       $("hr-email").textContent = email;
       $("hr-avatar").src = profile.picture || "";
       $("nav-roles").classList.toggle("hidden", currentRole !== "admin");
+      $("nav-departments").classList.toggle("hidden", currentRole !== "admin" && currentRole !== "hr");
       $("hr-header-controls").classList.remove("hidden");
       $("hr-login-view").classList.add("hidden");
       $("hr-dashboard-view").classList.remove("hidden");
@@ -322,13 +416,14 @@
     }
 
     function startDemoUser() {
-      sessionStorage.setItem("wasuren_user_session", JSON.stringify({ name: "Demo User", email: "demo.user@awsys-i.com", role: "user", demo: true }));
+      sessionStorage.setItem("wasuren_user_session", JSON.stringify({ name: "Demo User", email: window.WASUREN_CONFIG.DEMO_USER_EMAIL, role: "user", demo: true }));
       window.location.assign(new URL("./user.html", window.location.href));
     }
 
     function hrSignOut() {
       hrSession = null;
       currentRole = null;
+      portalConnected = false;
       sessionStorage.removeItem("wasuren_user_session");
       if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
       $("hr-header-controls").classList.add("hidden");
@@ -338,6 +433,7 @@
 
     function renderAccountRoles() {
       const roles = { ...(loadState().accountRoles || {}) };
+      roles[window.WASUREN_CONFIG.DEMO_USER_EMAIL] = "user";
       (window.WASUREN_CONFIG.ADMIN_EMAILS || []).forEach(email => { roles[String(email).toLowerCase()] = "admin"; });
       const entries = Object.entries(roles).sort(([a], [b]) => a.localeCompare(b));
       $("roles-list").innerHTML = entries.length
@@ -345,9 +441,119 @@
         : "<p>No roles have been assigned yet.</p>";
     }
 
+    function renderDepartments() {
+      state.departments = state.departments || [];
+      const known = new Set(state.departments.map(department => department.name.toLowerCase()));
+      const departments = [...state.departments, ...state.categories.filter(name => !known.has(name.toLowerCase())).map(name => ({ name, users: [] }))];
+      $("department-list").innerHTML = departments.length ? departments.map(department =>
+        '<article class="card" style="margin:10px 0;padding:14px;"><strong>' + escapeHtml(department.name) + '</strong><p>' +
+        (department.users?.length ? department.users.map(escapeHtml).join(", ") : "No users assigned yet.") + '</p></article>'
+      ).join("") : '<p class="empty">No departments created yet.</p>';
+    }
+
+    function renderDepartmentUserOptions() {
+      const state = loadState();
+      const roleUsers = [...Object.entries(state.accountRoles || {})
+        .filter(([, role]) => String(role).toLowerCase() === "user")
+        .map(([email]) => email), window.WASUREN_CONFIG.DEMO_USER_EMAIL];
+      const departmentUsersKnown = (state.departments || []).flatMap(department => department.users || []);
+      const taskUsers = (state.userTasks || []).map(task => task.assignedTo || "");
+      const emails = [...new Set([...roleUsers, ...departmentUsersKnown, ...taskUsers, window.WASUREN_CONFIG.DEMO_USER_EMAIL]
+        .map(email => String(email).trim().toLowerCase()).filter(Boolean))].sort();
+      const term = $("department-user-search").value.trim().toLowerCase();
+      $("department-user-picker").innerHTML = emails.filter(email => !term || email.includes(term)).map(email =>
+        '<label class="department-user-option"><input type="checkbox" data-department-email="' + escapeHtml(email) + '" ' +
+        (departmentUsers.includes(email) ? "checked" : "") + '><span>' + escapeHtml(email) + '</span></label>'
+      ).join("") || '<p class="muted">No matching user accounts. Assign the User role first.</p>';
+
+      const assigned = new Set(departmentUsersKnown.map(email => String(email).trim().toLowerCase()));
+      const unassigned = [...new Set(roleUsers.map(email => String(email).trim().toLowerCase()))]
+        .filter(email => !assigned.has(email)).sort();
+      $("unassigned-user-list").innerHTML = unassigned.length
+        ? unassigned.map(email => '<li>' + escapeHtml(email) + '</li>').join("")
+        : '<li>No unassigned users.</li>';
+    }
+
+    function renderDepartmentUserChips() {
+      $("department-user-chips").innerHTML = departmentUsers.map((email, index) =>
+        '<button type="button" class="chip" data-department-user-index="' + index + '">' + escapeHtml(email) + ' ×</button>'
+      ).join("");
+    }
+
+    function renderTaskAssigneeOptions(departmentName = $("cat-name").value) {
+      const department = (state.departments || []).find(item => item.name.toLowerCase() === departmentName.trim().toLowerCase());
+      $("task-user-email-list").innerHTML = (department?.users || []).map(email => '<option value="' + escapeHtml(email) + '"></option>').join("");
+      if (department?.users?.length === 1 && !$("task-user-email").value.trim()) {
+        $("task-user-email").value = department.users[0];
+      }
+    }
+
+    function renderUserTaskProgress() {
+      const allTasks = (state.userTasks || state.tasks.filter(task => !!task.assignedTo))
+        .filter(task => !!task.assignedTo)
+        .filter(task => showDemoProgressSamples || !String(task.id || "").startsWith("sample-progress-"));
+      const departments = [...new Set(allTasks.map(task => task.category || task.department).filter(Boolean))].sort();
+      const users = [...new Set(allTasks.map(task => String(task.assignedTo).toLowerCase()))].sort();
+      const fillFilter = (id, label, values) => {
+        const select = $(id), current = select.value;
+        select.innerHTML = `<option value="">${label}</option>` + values.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join("");
+        select.value = current;
+      };
+      fillFilter("progress-filter-department", "All departments", departments);
+      fillFilter("progress-filter-user", "All users", users);
+      const department = $("progress-filter-department").value;
+      const user = $("progress-filter-user").value.toLowerCase();
+      const term = $("progress-filter-task").value.trim().toLowerCase();
+      const status = $("progress-filter-status").value;
+      const assignedTasks = allTasks.filter(task =>
+        (!department || (task.category || task.department) === department) &&
+        (!user || String(task.assignedTo).toLowerCase() === user) &&
+        (!term || String(task.title || "").toLowerCase().includes(term)) &&
+        (!status || (status === "done" ? !!task.userDone : !task.userDone))
+      );
+      if (!assignedTasks.length) {
+        $("user-progress-table").innerHTML = `<p class="empty">No tasks match these filters.</p>`;
+        return;
+      }
+      const taskHeaders = assignedTasks.map(task => `<th title="${escapeHtml(task.category || task.department)}">${escapeHtml(task.title)}<br><small>${escapeHtml(task.category || task.department)}</small></th>`).join("");
+      const visibleUsers = [...new Set(assignedTasks.map(task => String(task.assignedTo).toLowerCase()))].sort();
+      const rows = visibleUsers.map(email => `<tr><th scope="row">${escapeHtml(email)}</th>${assignedTasks.map(task => {
+        if (task.assignedTo.toLowerCase() !== email) return "<td>—</td>";
+        return `<td><span class="badge ${task.userDone ? "ok" : "warn"}">${task.userDone ? "✓ Done" : "Pending"}</span></td>`;
+      }).join("")}</tr>`).join("");
+      $("user-progress-table").innerHTML = `<table><thead><tr><th>User</th>${taskHeaders}</tr></thead><tbody>${rows}</tbody></table>`;
+    }
+
+    function addProgressSampleData() {
+      showDemoProgressSamples = !showDemoProgressSamples;
+      $("load-progress-samples").textContent = showDemoProgressSamples ? "Hide demo data" : "Show demo data";
+      if (!showDemoProgressSamples) {
+        renderUserTaskProgress();
+        return;
+      }
+      state = loadState();
+      const samples = [
+        { id: "sample-progress-demo-done", category: "Demo Onboarding", department: "Demo Onboarding", title: "Review onboarding guide", description: "Sample task marked complete.", assignedTo: window.WASUREN_CONFIG.DEMO_USER_EMAIL, userDone: true, localOnly: true },
+        { id: "sample-progress-demo-pending", category: "Demo Onboarding", department: "Demo Onboarding", title: "Complete profile details", description: "Sample task waiting for the demo user.", assignedTo: window.WASUREN_CONFIG.DEMO_USER_EMAIL, userDone: false, localOnly: true },
+        { id: "sample-progress-user-pending", category: "Demo Onboarding", department: "Demo Onboarding", title: "Read security policy", description: "Sample pending task for another employee.", assignedTo: "sample.employee@awsys-i.com", userDone: false, localOnly: true }
+      ];
+      const sampleIds = new Set(samples.map(task => task.id));
+      state.userTasks = [...(state.userTasks || []).filter(task => !sampleIds.has(task.id)), ...samples];
+      state.categories = [...new Set([...(state.categories || []), "Demo Onboarding"])];
+      saveState(state);
+      $("progress-filter-department").value = "";
+      $("progress-filter-user").value = "";
+      $("progress-filter-task").value = "";
+      $("progress-filter-status").value = "";
+      renderHrDashboard();
+    }
+
     function renderHrDashboard() {
       state = loadState();
       if (currentRole === "admin") renderAccountRoles();
+      if (currentRole === "admin" || currentRole === "hr") renderDepartments();
+      if (currentRole === "admin" || currentRole === "hr") renderDepartmentUserOptions();
+      renderUserTaskProgress();
       const apps = Object.values(state.applicants);
       const confirmed = apps.filter(a => a.offerConfirmed).length;
       $("stat-cats").textContent = state.categories.length;
@@ -358,6 +564,7 @@
 
       const options = state.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
       $("cat-suggestions").innerHTML = options;
+      renderTaskAssigneeOptions();
       $("member-list").innerHTML = apps.length ? apps.map(a =>
         `<li><strong>${escapeHtml([a.firstName, a.lastName].filter(Boolean).join(" "))}</strong><span class="badge">${escapeHtml(a.category)}</span></li>`
       ).join("") : "<li>No members yet.</li>";
@@ -422,7 +629,7 @@
       ).join("") || `<div class="card empty">No ${finished ? "finished" : "active"} tasks here.</div>`;
     }
 
-    $("role-form").addEventListener("submit", (e) => {
+    $("role-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (currentRole !== "admin") return;
       const email = $("role-email").value.trim().toLowerCase();
@@ -432,11 +639,101 @@
         $("role-message").textContent = `Enter an @${allowed} email address.`;
         return;
       }
-      setAccountRole(email, role);
+      if (portalConnected) {
+        try {
+          const result = await apiCall("portal.roles.save", { email, role }, hrSession?.idToken || "");
+          if (!result.ok) { $("role-message").textContent = result.error || "Could not save the role."; return; }
+          await refreshPortalManagerData();
+        } catch (error) {
+          $("role-message").textContent = error.message || "Could not save the role.";
+          return;
+        }
+      } else {
+        setAccountRole(email, role);
+      }
       $("role-message").textContent = `Saved ${role} role for ${email}.`;
       e.target.reset();
       renderAccountRoles();
     });
+
+    $("department-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (currentRole !== "admin" && currentRole !== "hr") return;
+      const name = $("department-name").value.trim();
+      const emails = [...departmentUsers];
+      const allowed = (window.WASUREN_CONFIG.ALLOWED_HR_DOMAIN || "").toLowerCase();
+      if (emails.some(email => !validEmail(email))) {
+        $("department-msg").textContent = "Check the user email addresses and try again.";
+        return;
+      }
+      if (allowed && emails.some(email => email.split("@")[1] !== allowed)) {
+        $("department-msg").textContent = "Only @" + allowed + " user accounts can be assigned.";
+        return;
+      }
+      if (emails.some(email => getAccountRole(email) !== "user")) {
+        $("department-msg").textContent = "Departments can only include accounts with the User role.";
+        return;
+      }
+      if (portalConnected) {
+        try {
+          const result = await apiCall("portal.departments.save", { department: { name, users: emails } }, hrSession?.idToken || "");
+          if (!result.ok) { $("department-msg").textContent = result.error || "Could not save the department."; return; }
+          $("department-msg").textContent = "Saved " + name + " with " + emails.length + " assigned " + (emails.length === 1 ? "user." : "users.");
+          e.target.reset();
+          departmentUsers = [];
+          renderDepartmentUserChips();
+          await refreshPortalManagerData();
+          renderHrDashboard();
+          return;
+        } catch (error) {
+          $("department-msg").textContent = error.message || "Could not save the department.";
+          return;
+        }
+      }
+      state = loadState();
+      state.departments = state.departments || [];
+      let department = state.departments.find(item => item.name.toLowerCase() === name.toLowerCase());
+      if (!department) {
+        department = { name, users: [] };
+        state.departments.push(department);
+      }
+      department.name = name;
+      department.users = [...new Set(emails)];
+      if (!state.categories.some(category => category.toLowerCase() === name.toLowerCase())) state.categories.push(name);
+      saveState(state);
+      $("department-msg").textContent = "Saved " + name + " with " + department.users.length + " assigned " + (department.users.length === 1 ? "user." : "users.");
+      e.target.reset();
+      departmentUsers = [];
+      renderDepartmentUserChips();
+      renderHrDashboard();
+    });
+
+    $("department-user-chips").onclick = (event) => {
+      const index = Number(event.target.dataset.departmentUserIndex);
+      if (!Number.isInteger(index) || index < 0) return;
+      departmentUsers.splice(index, 1);
+      renderDepartmentUserChips();
+      renderDepartmentUserOptions();
+    };
+
+    $("department-name").onchange = () => {
+      const name = $("department-name").value.trim().toLowerCase();
+      const existing = (loadState().departments || []).find(item => item.name.toLowerCase() === name);
+      departmentUsers = existing ? [...existing.users] : [];
+      renderDepartmentUserChips();
+      renderDepartmentUserOptions();
+    };
+
+    $("department-user-search").oninput = renderDepartmentUserOptions;
+    $("department-user-picker").onchange = (event) => {
+      const email = event.target.dataset.departmentEmail;
+      if (!email) return;
+      if (event.target.checked && !departmentUsers.includes(email)) departmentUsers.push(email);
+      if (!event.target.checked) departmentUsers = departmentUsers.filter(value => value !== email);
+      renderDepartmentUserChips();
+    };
+
+    $("cat-name").addEventListener("input", () => renderTaskAssigneeOptions());
 
     $("task-form").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -445,14 +742,56 @@
       const title = $("task-title").value.trim();
       const description = $("task-desc").value.trim();
       const employee = $("task-employee").value.trim();
+      const assignedTo = $("task-user-email").value.trim().toLowerCase();
+      const allowed = (window.WASUREN_CONFIG.ALLOWED_HR_DOMAIN || "").toLowerCase();
+      if (assignedTo && !validEmail(assignedTo)) {
+        $("task-msg").textContent = "Enter a valid user account email.";
+        return;
+      }
+      if (assignedTo && allowed && assignedTo.split("@")[1] !== allowed) {
+        $("task-msg").textContent = `Assign the task to an @${allowed} account.`;
+        return;
+      }
+      if (assignedTo && getAccountRole(assignedTo) !== "user") {
+        $("task-msg").textContent = "Tasks can only be assigned to accounts with the User role.";
+        return;
+      }
+      const department = (state.departments || []).find(item => item.name.toLowerCase() === category.toLowerCase());
+      if (assignedTo && department && !department.users.includes(assignedTo)) {
+        $("task-msg").textContent = "Choose a user assigned to this department.";
+        return;
+      }
       if (!state.categories.includes(category)) state.categories.push(category);
-      const task = { id: "t-" + Date.now(), category, employee, emails: [...taskEmails], title, description };
-      state.tasks.push(task);
+      let userTaskSynced = false;
+      if (assignedTo) {
+        const localTask = {
+          id: "local-t-" + Date.now(), category, department: category, employee,
+          emails: [...taskEmails], title, description, assignedTo, userDone: false, localOnly: true
+        };
+        state.userTasks = [...(state.userTasks || []), localTask];
+        if (portalConnected) {
+          try {
+            const result = await apiCall("portal.tasks.create", { task: { department: category, title, description, assignedTo } }, hrSession?.idToken || "");
+            if (!result.ok) throw new Error(result.error || "Could not sync this task.");
+            state.userTasks = state.userTasks.map(task => task.id === localTask.id ? result.data.task : task);
+            userTaskSynced = true;
+          } catch (error) {
+            console.warn("Task saved locally; portal sync failed.", error);
+          }
+        }
+      } else {
+        const task = { id: "t-" + Date.now(), category, employee, emails: [...taskEmails], title, description };
+        state.tasks.push(task);
+      }
       saveState(state);
-      await apiCall("createTask", { task }, hrSession?.idToken);
       e.target.reset();
-      $("task-msg").textContent = `Saved "${title}" for ${employee || category}.`;
+      $("task-msg").textContent = `Saved "${title}" for ${assignedTo || employee || category}.` +
+        (assignedTo && !userTaskSynced ? " It is saved on this browser and will appear in the demo user page here." : "");
       renderHrDashboard();
+    });
+
+    window.addEventListener("storage", (event) => {
+      if (event.key === window.WASUREN_CONFIG.STORAGE_KEY) renderHrDashboard();
     });
 
     $("cat-chips").onclick = (e) => {
@@ -464,6 +803,9 @@
     };
     ["filter-dept", "filter-emp", "filter-status"].forEach(id => $(id).onchange = () => { taskPage = 1; renderHrDashboard(); });
     $("task-search").oninput = () => { taskPage = 1; renderHrDashboard(); };
+    ["progress-filter-department", "progress-filter-user", "progress-filter-status"].forEach(id => $(id).onchange = renderUserTaskProgress);
+    $("progress-filter-task").oninput = renderUserTaskProgress;
+    $("load-progress-samples").onclick = addProgressSampleData;
     $("task-pager").onclick = (e) => {
       if (!e.target.dataset.goto) return;
       taskPage = Number(e.target.dataset.goto);

@@ -23,6 +23,9 @@
           <button type="button" data-page="guides"><svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 4h7v16H4zM13 4h7v16h-7z" />
             </svg>Benefits Guides</button>
+          <button type="button" data-page="tasks"><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 5h16M4 12h16M4 19h16M8 3v4M15 10v4M11 17v4" />
+            </svg>My Tasks</button>
           <button type="button" data-page="onboarding"><svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M9 11l3 3 9-9M20 12v8H4V4h11" />
             </svg>Onboarding</button>
@@ -121,6 +124,17 @@
         </div>
       </section>
 
+      <section id="page-tasks" class="page hidden">
+        <p class="lead">Review tasks assigned to your account and mark them done when completed.</p>
+        <div class="card assigned-tasks-card">
+          <h2>Assigned tasks</h2>
+          <button type="button" id="toggle-demo-tasks" class="hidden">Show demo tasks</button>
+          <p class="muted">Mark each task done when you finish it. Progress is saved to the shared spreadsheet.</p>
+          <p id="user-task-message" class="msg" role="status"></p>
+          <div id="user-task-list" class="assigned-task-list"></div>
+        </div>
+      </section>
+
       <section id="page-onboarding" class="page hidden">
         <p class="lead">Work through the list and tick off what you’ve read.</p>
         <div class="banner progress-card">
@@ -167,6 +181,7 @@
   <script>
     const $ = id => document.getElementById(id);
     let accountSession = null;
+    let showDemoTasks = false;
     try { accountSession = JSON.parse(sessionStorage.getItem("wasuren_user_session") || "null"); } catch { }
     if (!accountSession || accountSession.role !== "user") {
       window.location.replace("./hr.html");
@@ -177,6 +192,7 @@
       $("account-avatar").textContent = name.charAt(0).toUpperCase();
       $("hello").textContent = `Welcome, ${name}!`;
       if (accountSession.demo) $("demo-session").classList.remove("hidden");
+      if (accountSession.demo) $("toggle-demo-tasks").classList.remove("hidden");
     }
 
     const onboardingResources = [
@@ -204,6 +220,86 @@
     };
     showProgress();
 
+    function renderUserTasks() {
+      const email = String(accountSession?.email || "").toLowerCase();
+      const saved = loadState();
+      const tasks = (saved.userTasks || saved.tasks.filter(task => !!task.assignedTo))
+        .filter(task => String(task.assignedTo || "").toLowerCase() === email)
+        .filter(task => showDemoTasks || !String(task.id || "").startsWith("sample-progress-demo-"));
+      $("user-task-list").innerHTML = tasks.length ? tasks.map(task =>
+        `<article class="assigned-task"><div><strong>${escapeHtml(task.title)}</strong><span class="badge">${escapeHtml(task.category || task.department)}</span><p>${escapeHtml(task.description || "No extra instructions.")}</p></div><label class="check"><input type="checkbox" data-user-task="${escapeHtml(task.id)}" ${task.userDone ? "checked" : ""}> Done</label></article>`
+      ).join("") : `<p class="muted">You have no assigned tasks right now.</p>`;
+    }
+
+    function ensureDemoUserTasks() {
+      if (!accountSession?.demo || String(accountSession.email || "").toLowerCase() !== window.WASUREN_CONFIG.DEMO_USER_EMAIL) return;
+      const samples = [
+        { id: "sample-progress-demo-done", category: "Demo Onboarding", department: "Demo Onboarding", title: "Review onboarding guide", description: "Sample task marked complete.", assignedTo: window.WASUREN_CONFIG.DEMO_USER_EMAIL, userDone: true, localOnly: true },
+        { id: "sample-progress-demo-pending", category: "Demo Onboarding", department: "Demo Onboarding", title: "Complete profile details", description: "Add your contact and emergency details.", assignedTo: window.WASUREN_CONFIG.DEMO_USER_EMAIL, userDone: false, localOnly: true },
+        { id: "sample-progress-demo-policy", category: "Demo Onboarding", department: "Demo Onboarding", title: "Read the security policy", description: "Review the sample company security guidance.", assignedTo: window.WASUREN_CONFIG.DEMO_USER_EMAIL, userDone: false, localOnly: true }
+      ];
+      const saved = loadState();
+      saved.userTasks = saved.userTasks || [];
+      samples.forEach(sample => {
+        if (!saved.userTasks.some(task => task.id === sample.id)) saved.userTasks.push(sample);
+      });
+      saveState(saved);
+    }
+    ensureDemoUserTasks();
+    renderUserTasks();
+    $("toggle-demo-tasks").onclick = () => {
+      showDemoTasks = !showDemoTasks;
+      $("toggle-demo-tasks").textContent = showDemoTasks ? "Hide demo tasks" : "Show demo tasks";
+      renderUserTasks();
+    };
+    async function loadUserTasks() {
+      if (!window.WASUREN_CONFIG.PORTAL_API_URL) return;
+      const result = await apiCall("portal.tasks.mine", { email: accountSession?.email || "", demo: !!accountSession?.demo }, accountSession?.idToken || "");
+      if (!result.ok) { $("user-task-message").textContent = result.error || "Could not load your tasks."; return; }
+      const saved = loadState();
+      const syncedTasks = result.data.tasks || [];
+      const localTasks = (saved.userTasks || []).filter(task => task.localOnly &&
+        String(task.assignedTo || "").toLowerCase() === String(accountSession?.email || "").toLowerCase() &&
+        !syncedTasks.some(remote => remote.id === task.id));
+      saved.userTasks = [...syncedTasks, ...localTasks];
+      saveState(saved);
+      $("user-task-message").textContent = localTasks.length
+        ? "Shared tasks loaded. This browser also has a task saved locally."
+        : "Tasks synced from the shared spreadsheet.";
+      renderUserTasks();
+    }
+    loadUserTasks().catch(error => { $("user-task-message").textContent = error.message || "Could not load your tasks."; });
+    $("user-task-list").onchange = async (event) => {
+      const taskId = event.target.dataset.userTask;
+      if (!taskId) return;
+      const saved = loadState();
+      const email = String(accountSession?.email || "").toLowerCase();
+      const tasks = saved.userTasks || saved.tasks;
+      const task = tasks.find(item => item.id === taskId && String(item.assignedTo || "").toLowerCase() === email);
+      if (!task) return;
+      const previousDone = !!task.userDone;
+      task.userDone = event.target.checked;
+      saveState(saved);
+      if (task.localOnly) {
+        $("user-task-message").textContent = "Task progress saved on this browser only.";
+      } else if (window.WASUREN_CONFIG.PORTAL_API_URL) {
+        event.target.disabled = true;
+        try {
+          const result = await apiCall("portal.tasks.done", { taskId, done: task.userDone, email: accountSession?.email || "", demo: !!accountSession?.demo }, accountSession?.idToken || "");
+          if (!result.ok) throw new Error(result.error || "Could not save task progress.");
+          $("user-task-message").textContent = "Task progress saved to the shared spreadsheet.";
+        } catch (error) {
+          task.userDone = previousDone;
+          saveState(saved);
+          $("user-task-message").textContent = error.message || "Could not save task progress.";
+        }
+      }
+      renderUserTasks();
+    };
+    window.addEventListener("storage", (event) => {
+      if (event.key === window.WASUREN_CONFIG.STORAGE_KEY) renderUserTasks();
+    });
+
     function showPage(page) {
       document.querySelectorAll(".page").forEach(p => p.classList.toggle("hidden", p.id !== "page-" + page));
       document.querySelectorAll("aside nav button").forEach(b => {
@@ -212,6 +308,7 @@
       });
     }
     document.querySelectorAll("[data-page], [data-go]").forEach(b => b.onclick = () => showPage(b.dataset.page || b.dataset.go));
+    if (accountSession?.demo) showPage("tasks");
 
     function signOut() {
       sessionStorage.removeItem("wasuren_user_session");

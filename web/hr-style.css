@@ -579,6 +579,31 @@ aside nav button.active {
     margin-top: 8px;
 }
 
+.department-user-picker {
+    max-height: 220px;
+    overflow-y: auto;
+    margin-top: 8px;
+    padding: 6px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.department-user-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 2px;
+    margin: 0;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.department-user-option input {
+    width: auto;
+    margin: 0;
+}
+
 .chip {
     border-radius: 999px;
     padding: 6px 14px;
